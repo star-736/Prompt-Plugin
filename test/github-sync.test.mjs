@@ -409,3 +409,52 @@ test('applied AI structure proposals remain valid and sync with their provenance
   assert.equal(server.records['asset:a'].value.categorySource, 'proposal');
   assert.equal((await loadDatabase(storage)).categories.find((item) => item.id === category.value.id).createdBy, 'proposal');
 });
+
+test('custom Cloudflare Worker endpoint supports initial upload, merge, conflict retry, and auth errors', async () => {
+  const storage = storageFor();
+  await assert.rejects(configureSync({ repository: 'https://bad url', token: 'secret123', enabled: true }, storage), /https/);
+  await assert.rejects(configureSync({ repository: 'https://sync.example.workers.dev', token: 'short', enabled: true }, storage), /至少 6 位/);
+  const settings = await configureSync({ repository: 'https://sync.example.workers.dev/sync/', token: 'my-sync-passphrase', enabled: true }, storage);
+  assert.equal(settings.repository, 'https://sync.example.workers.dev');
+
+  let remoteDoc = null;
+  let etag = null;
+  let conflictOnce = true;
+  const fetchImpl = async (url, options = {}) => {
+    assert.equal(url, 'https://sync.example.workers.dev/sync');
+    assert.equal(options.headers.Authorization, 'Bearer my-sync-passphrase');
+    assert.equal(options.redirect, 'error');
+    if ((options.method ?? 'GET') === 'GET') {
+      if (!remoteDoc) return { ok: false, status: 404 };
+      return { ok: true, json: async () => ({ etag, document: remoteDoc }) };
+    }
+    const body = JSON.parse(options.body);
+    if (conflictOnce) {
+      conflictOnce = false;
+      return { ok: false, status: 409 };
+    }
+    assert.equal(body.expectedEtag, etag);
+    remoteDoc = body.document;
+    etag = 'etag-v1';
+    return { ok: true, json: async () => ({ etag }) };
+  };
+
+  await applyDatabaseChange((db) => saveAsset(db, { type: 'command', content: 'edge://restart' }, { id: 'cmd1', now: 10 }).database, storage);
+  const first = await runLibrarySync({ storage, fetchImpl });
+  assert.equal(first.status.state, 'success');
+  assert.equal(remoteDoc.records['asset:cmd1'].value.content, 'edge://restart');
+
+  const secondDevice = storageFor();
+  await configureSync({ repository: 'https://sync.example.workers.dev', token: 'my-sync-passphrase', enabled: true }, secondDevice);
+  await runLibrarySync({ storage: secondDevice, fetchImpl });
+  assert.equal((await loadDatabase(secondDevice)).assets.find((item) => item.id === 'cmd1')?.content, 'edge://restart');
+
+  await assert.rejects(
+    runLibrarySync({ storage: secondDevice, fetchImpl: async () => ({ ok: false, status: 401 }) }),
+    /同步口令不正确/
+  );
+  await assert.rejects(
+    runLibrarySync({ storage: secondDevice, fetchImpl: async () => ({ ok: true, json: async () => ({ etag: 'bad etag!', document: remoteDoc }) }) }),
+    /格式无效/
+  );
+});

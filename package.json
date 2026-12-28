@@ -10,6 +10,7 @@
     "coverage": "node --experimental-vm-modules --test --experimental-test-coverage --test-coverage-lines=92 --test-coverage-include=dist/**/*.js --test-coverage-exclude=test/** --test-coverage-exclude=node_modules/** test/*.test.mjs",
     "check": "npm run build && node scripts/check.mjs",
     "build": "node scripts/build.mjs",
+    "deploy:local": "npm run build && node scripts/deploy-local.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "npm run build",
     "precoverage": "npm run build",

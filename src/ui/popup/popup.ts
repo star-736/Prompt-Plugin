@@ -578,9 +578,9 @@ function renderSettings() {
   const usage = usageSummary(state.database);
   const syncForm = state.librarySyncDraft ?? state.librarySync;
   return `${renderReadOnlyBanner()}${pageHeading('设置', 'library')}<div class="settings-list">
-    <div class="setting-row setting-row-stack"><div><div class="setting-title">GitHub 私有仓库同步</div><div class="setting-description">同步普通库及 Skill 文件，私密库与草稿仅保存在本机。使用已有个人私有仓库，专用 Token 仅授予该仓库 Contents 读写。</div></div>
+    <div class="setting-row setting-row-stack"><div><div class="setting-title">资料库云同步（Cloudflare Worker / GitHub）</div><div class="setting-description">同步普通库及 Skill 文件，私密库与草稿仅保存在本机。可填自建 Cloudflare Worker 地址（https://...）和同步口令，或填 GitHub 私有仓库（owner/repo）和专用 Token。</div></div>
       <form id="library-sync-form">
-        <div class="library-sync-fields"><label>私有仓库<input name="repository" aria-label="同步仓库" placeholder="owner/repo" value="${escapeHtml(syncForm?.repository ?? '')}" maxlength="200" required /></label><label>同步 Token<input name="token" type="password" autocomplete="new-password" aria-label="同步专用 Token" placeholder="${state.librarySync?.configured ? '已配置；留空保留' : '粘贴同步 Token'}" maxlength="512" /></label></div>
+        <div class="library-sync-fields"><label>同步地址或私有仓库<input name="repository" aria-label="同步仓库" placeholder="https://xxx.workers.dev 或 owner/repo" value="${escapeHtml(syncForm?.repository ?? '')}" maxlength="200" required /></label><label>同步口令 / Token<input name="token" type="password" autocomplete="new-password" aria-label="同步专用 Token" placeholder="${state.librarySync?.configured ? '已配置；留空保留' : '粘贴同步口令或 Token'}" maxlength="512" /></label></div>
         <div class="library-sync-options"><label><input name="enabled" type="checkbox" ${syncForm?.enabled ? 'checked' : ''} />启用同步</label><label><input name="automatic" type="checkbox" ${syncForm?.automatic !== false ? 'checked' : ''} />自动同步</label></div>
         <div class="library-sync-actions"><button class="button button-primary button-small" type="submit" ${state.librarySyncBusy ? 'disabled' : ''}>保存设置</button><button class="button button-ghost button-small" type="button" data-action="library-sync-now" ${state.librarySyncBusy ? 'disabled' : ''}>${state.librarySyncBusy ? '正在同步…' : '立即同步'}</button><button class="button button-ghost button-small" type="button" data-action="library-sync-remove">移除设置</button></div>
         <div class="library-sync-status ${state.librarySync?.status?.state === 'error' ? 'is-error' : ''}" role="status">${escapeHtml(state.librarySync?.status?.message ?? '尚未同步')}${state.librarySync?.status?.lastSyncedAt ? ` · ${new Date(state.librarySync.status.lastSyncedAt).toLocaleString()}` : ''}</div>
@@ -1340,7 +1340,11 @@ async function handleSubmit(event) {
     void persistSyncForm(form);
     state.librarySyncBusy = true; render();
     try {
-      await requestOrigins(['https://api.github.com/*']);
+      const target = String(config.repository ?? '').trim();
+      const origins = /^https:\/\//i.test(target) && !/^https:\/\/github\.com\//i.test(target)
+        ? [`${new URL(target).origin}/*`]
+        : ['https://api.github.com/*'];
+      await requestOrigins(origins);
       state.librarySync = await sendBackground({ type: 'library-sync-configure', config });
       resetSyncFormDraft(state.librarySync);
       render();

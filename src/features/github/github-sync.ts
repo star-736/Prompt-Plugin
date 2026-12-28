@@ -180,14 +180,26 @@ export function configureSync(input, storage = chrome.storage.local, options = {
   cancellation?.abort();
   return withDatabaseWriteLock(storage, () => configureSyncUnlocked(input, storage), options);
 }
+function isWorkerUrl(value: string) { return /^https:\/\//i.test(value); }
+function normalizeSyncTarget(raw: unknown) {
+  const trimmed = String(raw ?? '').trim().replace(/^https:\/\/github\.com\//i, '').replace(/\/+$/, '');
+  if (isWorkerUrl(trimmed)) {
+    let parsed: URL;
+    try { parsed = new URL(trimmed); } catch { throw new Error('请输入有效的 https:// 同步地址或 owner/repo 格式的已有私有仓库。'); }
+    if (parsed.protocol !== 'https:' || !parsed.hostname) throw new Error('同步地址必须使用 https://。');
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '').replace(/\/sync$/i, '')}`;
+  }
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed)) throw new Error('请输入 owner/repo 格式的已有私有仓库，或 https:// 同步地址。');
+  return trimmed;
+}
 async function configureSyncUnlocked(input, storage) {
   cancellation?.abort();
   await restrictLocalStorage(storage);
   const stored = (await storage.get(SYNC_CONFIG_KEY))[SYNC_CONFIG_KEY] as SyncConfig ?? {} as Partial<SyncConfig>;
-  const repository = String(input.repository ?? '').trim().replace(/^https:\/\/github.com\//, '').replace(/\/$/, '');
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error('请输入 owner/repo 格式的已有私有仓库。');
+  const repository = normalizeSyncTarget(input.repository);
   const token = String(input.token || stored.token || '').trim();
-  if (!/^[A-Za-z0-9_]{1,512}$/.test(token)) throw new Error('请输入专用 GitHub Token。');
+  const validToken = isWorkerUrl(repository) ? /^\S{6,512}$/.test(token) : /^[A-Za-z0-9_]{1,512}$/.test(token);
+  if (!validToken) throw new Error(isWorkerUrl(repository) ? '请输入至少 6 位的同步口令。' : '请输入专用 GitHub Token。');
   await storage.set({ [SYNC_CONFIG_KEY]: { repository, token, enabled: input.enabled === true, automatic: input.automatic !== false, generation: crypto.randomUUID() }, [SYNC_STATUS_KEY]: { state: 'idle', message: input.enabled ? '已保存，等待同步' : '同步已关闭' } });
   return syncSettings(storage);
 }
@@ -202,32 +214,54 @@ async function performSync({ storage = chrome.storage.local, fetchImpl = fetch, 
   const packageCandidates = new Set<string>();
   const assertCurrent = async () => { const latest = (await storage.get(SYNC_CONFIG_KEY))[SYNC_CONFIG_KEY] as SyncConfig; if (signal.aborted || !same(config, latest)) throw new Error('同步设置已变更，本次同步已取消。'); };
   const status = async (state, message, extra = {}) => { await assertCurrent(); await storage.set({ [SYNC_STATUS_KEY]: { state, message, ...extra } }); };
+  const workerMode = isWorkerUrl(config.repository);
   const request = async (path: string, options: RequestInit = {}) => {
     await assertCurrent();
     const timer = setTimeout(() => cancellation?.abort(), 8000);
     try {
-      const response = await fetchImpl(`https://api.github.com/repos/${config.repository}${path}`, { ...options, signal, redirect: 'error', headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', Authorization: `Bearer ${config.token}`, ...options.headers } });
-      if (!response.ok) { const error = new Error(`GitHub 同步失败（${response.status}）。请检查网络、私有仓库和 Token 的 Contents 读写权限。`) as Error & {status: number}; error.status = response.status; throw error; }
+      const url = workerMode ? `${config.repository}${path}` : `https://api.github.com/repos/${config.repository}${path}`;
+      const headers = workerMode
+        ? { Authorization: `Bearer ${config.token}`, ...options.headers }
+        : { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', Authorization: `Bearer ${config.token}`, ...options.headers };
+      const response = await fetchImpl(url, { ...options, signal, redirect: 'error', headers });
+      if (!response.ok) {
+        const message = workerMode
+          ? (response.status === 401 ? '同步口令不正确，请检查设置。' : `云同步失败（${response.status}），请检查同步地址与网络。`)
+          : `GitHub 同步失败（${response.status}）。请检查网络、私有仓库和 Token 的 Contents 读写权限。`;
+        const error = new Error(message) as Error & { status: number };
+        error.status = response.status;
+        throw error;
+      }
       return await response.json();
     } finally { clearTimeout(timer); }
   };
   try {
     await status('syncing', '正在同步…');
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const repository = await request('');
-      if (repository.private !== true || repository.owner?.type !== 'User') throw new Error('同步仅支持个人已有的私有仓库，未上传任何资料。');
       let remote = { format: SYNC_FORMAT, version: 1, records: {} }; let sha;
-      let file;
-      try { file = await request(`/contents/${SYNC_PATH}`); } catch (error) { if (error.status !== 404) throw error; }
-      if (file) {
-        sha = file.sha;
-        if (!string(sha, 128) || !/^[A-Za-z0-9]+$/.test(sha) || !Number.isFinite(file.size) || file.size < 0) invalid();
-        if (file.size > SYNC_LIMIT) throw new Error('同步文件超过 15 MiB，请缩减资料库后重试。');
-        const blob = file.content ? file : await request(`/git/blobs/${sha}`);
-        if (!string(blob.content, Math.ceil(SYNC_LIMIT * 1.5))) invalid();
-        const decoded = decode(blob.content);
-        if (new TextEncoder().encode(decoded).length > SYNC_LIMIT) throw new Error('同步文件超过 15 MiB，请缩减资料库后重试。');
-        remote = validateSyncDocument(JSON.parse(decoded));
+      if (workerMode) {
+        let data;
+        try { data = await request('/sync'); } catch (error) { if (error.status !== 404) throw error; }
+        if (data) {
+          sha = data.etag;
+          if (!string(sha, 128) || !/^[A-Za-z0-9._-]+$/.test(sha)) invalid();
+          remote = validateSyncDocument(data.document);
+        }
+      } else {
+        const repository = await request('');
+        if (repository.private !== true || repository.owner?.type !== 'User') throw new Error('同步仅支持个人已有的私有仓库，未上传任何资料。');
+        let file;
+        try { file = await request(`/contents/${SYNC_PATH}`); } catch (error) { if (error.status !== 404) throw error; }
+        if (file) {
+          sha = file.sha;
+          if (!string(sha, 128) || !/^[A-Za-z0-9]+$/.test(sha) || !Number.isFinite(file.size) || file.size < 0) invalid();
+          if (file.size > SYNC_LIMIT) throw new Error('同步文件超过 15 MiB，请缩减资料库后重试。');
+          const blob = file.content ? file : await request(`/git/blobs/${sha}`);
+          if (!string(blob.content, Math.ceil(SYNC_LIMIT * 1.5))) invalid();
+          const decoded = decode(blob.content);
+          if (new TextEncoder().encode(decoded).length > SYNC_LIMIT) throw new Error('同步文件超过 15 MiB，请缩减资料库后重试。');
+          remote = validateSyncDocument(JSON.parse(decoded));
+        }
       }
       const database = await loadDatabase(storage);
       if (isReadOnlyDatabase(database)) throw new Error('资料库为只读，未进行同步。');
@@ -242,9 +276,13 @@ async function performSync({ storage = chrome.storage.local, fetchImpl = fetch, 
         // Recheck privacy immediately before each upload; retain ordinary Git history.
         const latestBeforeUpload = await loadDatabase(storage);
         if (latestBeforeUpload.revision !== database.revision) { const error = new Error('资料库正在编辑，请稍后重试同步。') as Error & {status: number}; error.status = 409; throw error; }
-        const verified = await request('');
-        if (verified.private !== true || verified.owner?.type !== 'User') throw new Error('仓库已不是个人私有仓库，已停止上传。');
-        if (!same(remote.records, merged.records)) await request(`/contents/${SYNC_PATH}`, { method: 'PUT', body: JSON.stringify({ message: 'Sync FutureContext normal library', content: encode(payload), ...(sha ? { sha } : {}) }), headers: { 'Content-Type': 'application/json' } });
+        if (workerMode) {
+          if (!same(remote.records, merged.records)) await request('/sync', { method: 'PUT', body: JSON.stringify({ document, expectedEtag: sha ?? null }), headers: { 'Content-Type': 'application/json' } });
+        } else {
+          const verified = await request('');
+          if (verified.private !== true || verified.owner?.type !== 'User') throw new Error('仓库已不是个人私有仓库，已停止上传。');
+          if (!same(remote.records, merged.records)) await request(`/contents/${SYNC_PATH}`, { method: 'PUT', body: JSON.stringify({ message: 'Sync FutureContext normal library', content: encode(payload), ...(sha ? { sha } : {}) }), headers: { 'Content-Type': 'application/json' } });
+        }
         }, { locks });
       } catch (error) { if ([409, 422].includes(error.status) && attempt < 2) continue; throw error; }
       await assertCurrent();

@@ -6,3 +6,5 @@ dist/
 /_preview*.html
 /_*.html
 icons/preview.html
+sync-worker/wrangler.jsonc
+sync-worker/.wrangler/
