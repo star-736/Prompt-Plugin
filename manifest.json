@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "FutureContext",
+  "name": "Cue",
   "version": "0.4.0",
   "description": "A local-first library for reusable AI prompts, Skills, and private AIGC ideas.",
   "permissions": ["storage", "unlimitedStorage", "activeTab", "scripting", "alarms", "contextMenus", "sidePanel"],
@@ -23,7 +23,7 @@
     },
     "open-palette": {
       "suggested_key": { "default": "Alt+Shift+F" },
-      "description": "打开 FutureContext 取用面板"
+      "description": "打开 Cue 取用面板"
     }
   },
   "icons": {
@@ -33,7 +33,7 @@
     "128": "icons/128.png"
   },
   "action": {
-    "default_title": "FutureContext",
+    "default_title": "Cue",
     "default_icon": {
       "16": "icons/16.png",
       "32": "icons/32.png"

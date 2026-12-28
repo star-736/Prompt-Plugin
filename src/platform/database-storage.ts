@@ -18,7 +18,7 @@ export async function loadDatabase(storage: StorageAdapter = chrome.storage.loca
   }
   return normalizeDatabase(result[APP_STORAGE_KEY] as Partial<Database>);
 }
-export const READ_ONLY_MESSAGE = '数据来自更新版本的 FutureContext，请升级扩展。当前为只读，所有修改都不会保存。';
+export const READ_ONLY_MESSAGE = '数据来自更新版本的 Cue，请升级扩展。当前为只读，所有修改都不会保存。';
 export const SAVE_CONFLICT_MESSAGE = '保存冲突，请重试。';
 export const DATABASE_WRITE_LOCK = `${APP_STORAGE_KEY}:write`;
 export const SAVE_BUSY_MESSAGE = '资料库正忙，尚未开始保存，请稍后重试。';

@@ -168,30 +168,50 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   border-radius: 999px;
   color: var(--fg-secondary);
   flex: none;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   height: 31px;
   line-height: 29px;
-  padding: 0 13px;
+  padding: 0 11px;
   transition: background-color .14s var(--ease), border-color .14s var(--ease), color .14s var(--ease), transform .12s var(--ease);
 }
 .tab:hover { background: var(--field); color: var(--fg); }
 .tab.is-active { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .tab[data-tab="command"].is-active { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 
-.subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.subtab {
+.subtabs {
+  align-items: center;
   background: var(--field);
-  border: 1px solid transparent;
+  border-radius: 999px;
+  display: inline-flex;
+  gap: 2px;
+  height: 34px;
+  padding: 3px;
+}
+.app-content > .subtabs { margin-bottom: 12px; }
+.subtab {
+  align-items: center;
+  background: transparent;
+  border: 0;
   border-radius: 999px;
   color: var(--muted);
+  display: inline-flex;
   font-size: 12px;
   font-weight: 600;
-  padding: 5px 11px;
-  transition: background-color .14s var(--ease), color .14s var(--ease);
+  height: 28px;
+  padding: 0 11px;
+  transition: background-color .14s var(--ease), color .14s var(--ease), box-shadow .14s var(--ease);
+  white-space: nowrap;
 }
 .subtab:hover { color: var(--fg); }
-.subtab.is-active { background: var(--fg); color: var(--bg); }
+.subtab.is-active {
+  background: var(--bg);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.08), 0 0 0 1px rgba(9, 9, 11, 0.04);
+  color: var(--fg);
+}
+@media (prefers-color-scheme: dark) {
+  .subtab.is-active { background: var(--edge); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+}
 .lock-line { fill: none; height: 13px; margin-right: 4px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; vertical-align: -2px; width: 13px; }
 
 /* Pill search box + compact toolbar */
@@ -202,7 +222,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   border: 1px solid transparent;
   border-radius: 999px;
   display: flex;
-  flex: 1 1 180px;
+  flex: 1 1 250px;
   height: 38px;
   min-width: 0;
   padding: 0 12px;

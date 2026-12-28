@@ -722,7 +722,7 @@ test('successful storage acknowledgement is not mistaken for failure by a later 
 test('command tab: terminal and browser commands share categorization and original-text copying', async () => {
   click('[data-tab="command"]');
   await waitFor(() => document.querySelector('[data-tab="command"].is-active'));
-  assert.match(document.querySelector('#app').innerHTML, /暂无指令/);
+  assert.match(document.querySelector('#app').innerHTML, /暂无\s*Command/);
 
   click('[data-action="new-asset"]');
   await waitFor(() => document.querySelector('#editor-form'));
@@ -1117,7 +1117,7 @@ test('invalid backup reports an error and preserves existing data', async () => 
   const input = document.querySelector('#backup-input');
   Object.defineProperty(input, 'files', { configurable: true, value: [new window.File(['{}'], 'invalid.json')] });
   input.dispatchEvent(new window.Event('change', { bubbles: true }));
-  await waitFor(() => toastText() === '这不是 FutureContext 的有效备份文件。');
+  await waitFor(() => toastText() === '这不是 Cue 的有效备份文件。');
   assert.deepEqual(stub.local['futurecontext.v1'], before);
 });
 

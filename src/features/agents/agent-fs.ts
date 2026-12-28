@@ -180,8 +180,8 @@ async function inspectWritableSlot(root: FileSystemDirectoryHandle, slug: string
   if (!skillDir) return { kind: 'missing' };
   const markerText = await readFileText(skillDir, DELIVERY_MARKER);
   const verdict = inspectDeliveryDirectory({ exists: true, markerText, assetId });
-  if (verdict.kind === 'foreign') throw new Error(`目录 ${slug} 已存在且不是 FutureContext 投递的，未覆盖。`);
-  if (verdict.kind === 'ours-other') throw new Error(`目录 ${slug} 已被另一条 FutureContext Skill 占用，未覆盖。`);
+  if (verdict.kind === 'foreign') throw new Error(`目录 ${slug} 已存在且不是 Cue 投递的，未覆盖。`);
+  if (verdict.kind === 'ours-other') throw new Error(`目录 ${slug} 已被另一条 Cue Skill 占用，未覆盖。`);
   return verdict;
 }
 

@@ -136,11 +136,11 @@ export async function captureFromMenu(info, tab) {
     });
     if (queued) await scheduleAi();
     await flashBadge('✓');
-    await notifyTab(tab?.id, '已保存到 FutureContext');
+    await notifyTab(tab?.id, '已保存到 Cue');
   } catch (error) { await flashBadge('!', error.message || '就地保存失败。'); }
 }
 export function ensureContextMenu() {
-  chrome.contextMenus.removeAll(() => { chrome.contextMenus.create({ id: CAPTURE_MENU_ID, title: '保存到 FutureContext', contexts: ['selection'] }); });
+  chrome.contextMenus.removeAll(() => { chrome.contextMenus.create({ id: CAPTURE_MENU_ID, title: '保存到 Cue', contexts: ['selection'] }); });
 }
 
 // ---- 取用面板消息 ----

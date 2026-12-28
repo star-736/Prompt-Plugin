@@ -103,7 +103,7 @@ test('keyboard navigation, escape, and settings/destroy messages', async () => {
   dispatchTrusted(window, new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
   dispatchTrusted(window, new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   stub.listeners.message.forEach((listener) => listener({ type: 'fc-ping' }));
-  stub.listeners.message.forEach((listener) => listener({ type: 'fc-toast', text: '已保存到 FutureContext' }));
+  stub.listeners.message.forEach((listener) => listener({ type: 'fc-toast', text: '已保存到 Cue' }));
   stub.listeners.message.forEach((listener) => listener({ type: 'fc-open-palette' }));
   await flush(30);
   stub.listeners.message.forEach((listener) => listener({ type: 'fc-destroy' }));

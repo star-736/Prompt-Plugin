@@ -54,22 +54,39 @@
     }
   `;
 
-  shadow.innerHTML = `<style>${CSS}</style><div class="backdrop"></div><aside class="panel" role="dialog" aria-label="FutureContext"><iframe allow="clipboard-write" src="${chrome.runtime.getURL('src/ui/popup/popup.html?mode=drawer')}"></iframe></aside>`;
+  shadow.innerHTML = `<style>${CSS}</style><div class="backdrop"></div><aside class="panel" role="dialog" aria-label="Cue"><iframe allow="clipboard-write" src="${chrome.runtime.getURL('src/ui/popup/popup.html?mode=drawer')}"></iframe></aside>`;
 
   const backdrop = shadow.querySelector<HTMLElement>('.backdrop');
   const panel = shadow.querySelector<HTMLElement>('.panel');
   const iframe = shadow.querySelector<HTMLIFrameElement>('iframe');
 
   let isOpen = false;
+  let frameLoaded = false;
+  const notifyOpen = () => {
+    if (!frameLoaded) return;
+    try {
+      iframe.contentWindow?.postMessage({ type: 'fc-drawer-open' }, origin);
+    } catch {
+      // Ignore transient navigation mismatch while iframe initializes.
+    }
+  };
   const setOpen = (next: boolean) => {
     isOpen = next;
     backdrop.classList.toggle('open', isOpen);
     panel.classList.toggle('open', isOpen);
     if (isOpen) {
       iframe.focus();
-      iframe.contentWindow?.postMessage({ type: 'fc-drawer-open' }, origin);
+      notifyOpen();
     }
   };
+
+  iframe.addEventListener('load', () => {
+    frameLoaded = true;
+    if (isOpen) {
+      iframe.focus();
+      notifyOpen();
+    }
+  });
 
   backdrop.addEventListener('click', () => setOpen(false));
   window.addEventListener('keydown', (event) => {

@@ -45,7 +45,7 @@ export async function bootDeliver() {
   const body = action === 'deliver'
     ? `把「当前 Skill」写入 ${info.label} 的 skills 目录。这不是自动同步，只影响这一条。`
     : action === 'recall'
-      ? `从 ${info.label} 的 skills 目录删除 FutureContext 写下的副本。库里的收藏保留。`
+      ? `从 ${info.label} 的 skills 目录删除 Cue 写下的副本。库里的收藏保留。`
       : action === 'refresh'
         ? `用库里的 SKILL.md 覆盖 ${info.label} 里已有的同名副本。不写投递标记，撤回不会删除它。`
       : action === 'bind'

@@ -28,7 +28,7 @@ function senderIsContentScript(sender) {
 
 function assertMessageAllowed(type, sender) {
   if (senderIsContentScript(sender) && !CONTENT_SCRIPT_MESSAGES.includes(type)) {
-    throw new Error('该操作只能从 FutureContext 扩展页发起。');
+    throw new Error('该操作只能从 Cue 扩展页发起。');
   }
 }
 
@@ -60,7 +60,7 @@ export async function handleRuntimeMessage(message, sender = {}) {
   if (message.type === 'palette-used') { await recordPaletteUse(message.id, sender); return { recorded: true }; }
   if (message.type === 'sync-sites') return syncContentScripts();
   if (message.type === 'read-notice') return readNotice();
-  throw new Error('未知的 FutureContext 后台请求。');
+  throw new Error('未知的 Cue 后台请求。');
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === AI_ALARM) void processAiQueue(); });

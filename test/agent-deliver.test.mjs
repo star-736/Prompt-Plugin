@@ -68,7 +68,7 @@ test('writeDelivery is recallable and refuses foreign folders', async () => {
   assert.equal(recalled.recalled, true);
   assert.equal((await recallDelivery(root, { slug: 'Email-reviewer', assetId: 's1' })).reason, 'missing');
   await root.getDirectoryHandle('manual-skill', { create: true });
-  await assert.rejects(() => writeDelivery(root, { slug: 'manual-skill', files, marker, assetId: 's1' }), /不是 FutureContext 投递/);
+  await assert.rejects(() => writeDelivery(root, { slug: 'manual-skill', files, marker, assetId: 's1' }), /不是 Cue 投递/);
   await assert.rejects(() => recallDelivery(root, { slug: 'manual-skill', assetId: 's1' }), /不是这条 Skill/);
   const other = createDeliveryMarker({ id: 's2', updatedAt: 1 }, 'claude', 'Email-reviewer', 10);
   const nested = deliveryFiles(asset, {

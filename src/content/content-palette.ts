@@ -253,7 +253,7 @@
   function renderItems() {
     if (!items.length) {
       const empty = el('div', 'fc-empty', '没有匹配的资产');
-      empty.appendChild(el('div', 'fc-empty-hint', '可在 FutureContext 弹窗中新建'));
+      empty.appendChild(el('div', 'fc-empty-hint', '可在 Cue 面板中新建'));
       return empty;
     }
     const list = el('div', 'fc-list');

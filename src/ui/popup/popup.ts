@@ -141,7 +141,7 @@ if (!standaloneTab && !sidePanelMode) {
   });
 }
 
-const labels = { generic: '通用 Prompt', skill: 'Skill', aigc: 'AIGC Prompt', command: '指令' };
+const labels = { generic: 'General Prompt', skill: 'Skill', aigc: 'AIGC Prompt', command: 'Command' };
 interface PopupState {
   database: Database;
   view: string; activeTab: AssetType; privacy: Privacy; search: string;
@@ -536,13 +536,13 @@ function renderPrivateGate() {
 
 function renderLibrary() {
   const privateGate = isPrivateView() && !state.unlockedPrivate;
-  const tools = privateGate ? '' : `<div class="library-tools">
+  const tools = privateGate ? renderSubtabs() : `<div class="library-tools">
     <label class="search-box">${searchIcon()}<input id="search" type="search" value="${escapeHtml(state.search)}" placeholder="搜索标题或内容" aria-label="搜索当前内容" /></label>
     ${isPrivateView() ? '' : renderSortPicker()}
-    ${showsCategoryPicker() ? renderCategoryPicker() : ''}
+    ${showsCategoryPicker() ? renderCategoryPicker() : renderSubtabs()}
     <button class="button button-primary" type="button" data-action="new-asset">+ 新建</button>
   </div>`;
-  return `${renderReadOnlyBanner()}${renderNoticeBanner()}${renderSiteHint()}${renderTabs()}${renderSubtabs()}${tools}${privateGate ? renderPrivateGate() : standaloneTab && state.activeTab === 'skill' ? renderSkillWorkspace() : renderAssetList()}`;
+  return `${renderReadOnlyBanner()}${renderNoticeBanner()}${renderSiteHint()}${renderTabs()}${tools}${privateGate ? renderPrivateGate() : standaloneTab && state.activeTab === 'skill' ? renderSkillWorkspace() : renderAssetList()}`;
 }
 
 function renderSkillWorkspace() {
@@ -1344,7 +1344,7 @@ function confirmRecallSkill(assetId, target) {
   const label = AGENT_TARGETS.find((item) => item.id === target)?.label ?? target;
   showConfirm({
     title: '撤回投递',
-    description: `将从 ${label} 的 skills 目录删除 FutureContext 写下的副本。库里的收藏保留。`,
+    description: `将从 ${label} 的 skills 目录删除 Cue 写下的副本。库里的收藏保留。`,
     actionLabel: '撤回投递',
     onConfirm: () => runFolderAction('recall', { assetId, target })
   });

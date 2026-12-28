@@ -218,7 +218,7 @@ export function createAssetEditor({ getDatabase, commit, onChange, onExit, showC
     const isSkill = type === 'skill';
     const isCommand = type === 'command';
     const titleField = type === 'generic' ? '<div class="field"><label>标题（可选）<input id="editor-title-input" maxlength="120" value="' + escapeHtml(values.title) + '" /></label></div>' : '';
-    const contentLabel = isSkill ? 'SKILL.md' : isCommand ? '指令' : '内容';
+    const contentLabel = isSkill ? 'SKILL.md' : isCommand ? 'Command' : '内容';
     const contentPlaceholder = isCommand ? '例如 git pull、edge://restart' : '';
     const management = existing?.type === 'aigc' ? `<div class="secondary-management">
         <button class="button button-ghost button-small" type="button" data-action="move-asset" data-id="${existing.id}" data-target="${existing.privacy === 'private' ? 'normal' : 'private'}">${existing.privacy === 'private' ? '移出私密库' : '移入私密库'}</button>
