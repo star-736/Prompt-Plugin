@@ -21,7 +21,7 @@ function requireFile(path, owner) {
 
 const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
 assert.equal(manifest.background.service_worker, EXTENSION_PATHS.background);
-assert.equal(manifest.action.default_popup, EXTENSION_PATHS.popup);
+assert.equal(manifest.side_panel?.default_path ?? manifest.action.default_popup, EXTENSION_PATHS.popup);
 for (const path of [...Object.values(EXTENSION_PATHS), ...Object.values(manifest.icons)]) {
   requireFile(join(root, path), 'manifest / extension paths');
 }

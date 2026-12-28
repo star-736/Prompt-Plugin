@@ -219,7 +219,7 @@ export function createAssetEditor({ getDatabase, commit, onChange, onExit, showC
     const isCommand = type === 'command';
     const titleField = type === 'generic' ? '<div class="field"><label>标题（可选）<input id="editor-title-input" maxlength="120" value="' + escapeHtml(values.title) + '" /></label></div>' : '';
     const contentLabel = isSkill ? 'SKILL.md' : isCommand ? '指令' : '内容';
-    const contentHelp = isSkill ? '<p class="form-help">保存时会校验 YAML frontmatter 中的 name 与 description。</p>' : isCommand ? '<p class="form-help">可保存终端命令或浏览器指令，例如 <code>git pull</code>、<code>chrome://restart</code>。</p>' : '';
+    const contentPlaceholder = isCommand ? '例如 git pull、edge://restart' : '';
     const management = existing?.type === 'aigc' ? `<div class="secondary-management">
         <button class="button button-ghost button-small" type="button" data-action="move-asset" data-id="${existing.id}" data-target="${existing.privacy === 'private' ? 'normal' : 'private'}">${existing.privacy === 'private' ? '移出私密库' : '移入私密库'}</button>
         <button class="button button-danger button-small" type="button" data-action="delete-asset" data-id="${existing.id}">永久删除</button>
@@ -227,8 +227,8 @@ export function createAssetEditor({ getDatabase, commit, onChange, onExit, showC
     return `${readOnlyBanner}${heading}<form class="editor-form" id="editor-form">
       ${titleField}
       ${categories}
-      ${['generic', 'aigc'].includes(type) ? `<label class="template-toggle"><input id="editor-template-enabled" type="checkbox" ${values.templateEnabled ? 'checked' : ''} />启用占位符模式</label><p class="form-help">使用双花括号，例如 {{场景}}；使用时填写，收藏保留模板原文。</p><p class="form-help" id="editor-template-summary" hidden></p>` : ''}
-      <div class="field"><label>${contentLabel}<textarea id="editor-content" class="${isSkill ? 'skill-editor' : isCommand ? 'command-editor' : ''}" ${isSkill ? '' : 'required'}>${escapeHtml(values.content)}</textarea></label>${contentHelp}</div>
+      ${['generic', 'aigc'].includes(type) ? `<label class="template-toggle"><input id="editor-template-enabled" type="checkbox" ${values.templateEnabled ? 'checked' : ''} />启用占位符模式</label><p class="form-help" id="editor-template-summary" hidden></p>` : ''}
+      <div class="field"><label>${contentLabel}<textarea id="editor-content" class="${isSkill ? 'skill-editor' : isCommand ? 'command-editor' : ''}"${contentPlaceholder ? ` placeholder="${contentPlaceholder}"` : ''} ${isSkill ? '' : 'required'}>${escapeHtml(values.content)}</textarea></label></div>
       <p class="form-help editor-error" id="editor-error" role="alert" hidden></p>
       <p class="form-help" id="editor-progress" role="status" hidden></p>
       <div class="editor-footer">

@@ -30,7 +30,6 @@ export function createPromptUse({ onCopy, onExit, onEdit, validateSession }: Pro
         <div id="prompt-fill" class="prompt-document">${document}</div>
         <pre id="prompt-result" class="prompt-document" hidden></pre>
         <p id="prompt-use-error" class="form-help editor-error" role="alert" hidden></p>
-        <p class="form-help">本次填写仅用于生成结果，不修改收藏，关闭后不保留。</p>
         <div class="editor-footer"><button type="button" class="button button-ghost" data-action="prompt-clear">清空</button><button type="submit" class="button button-primary">复制结果</button></div>
       </form>`;
   }

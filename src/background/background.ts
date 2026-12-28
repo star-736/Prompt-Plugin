@@ -1,3 +1,5 @@
+import { EXTENSION_PATHS } from '../platform/extension-paths.js';
+import { isRestrictedTabUrl } from '../content/in-place.js';
 import { configureSync, removeSyncConfiguration, syncSettings, runLibrarySync, scheduleLibrarySync, relevantLibraryChange, SYNC_CONFIG_KEY, SYNC_ALARM, SYNC_DEBOUNCE_ALARM } from '../features/github/github-sync.js';
 import { restrictLocalStorage } from '../features/github/github-auth.js';
 import { AI_ALARM, aiSessionStatus, clearAiSession, deleteProvider, processAiQueue, queueExisting, saveProvider, scheduleAi, testProvider, unlockAi } from './ai-worker.js';
@@ -62,8 +64,17 @@ export async function handleRuntimeMessage(message, sender = {}) {
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === AI_ALARM) void processAiQueue(); });
-chrome.runtime.onInstalled.addListener(() => { void restrictLocalStorage(); ensureContextMenu(); void syncContentScripts(); });
-chrome.runtime.onStartup.addListener(() => { void restrictLocalStorage(); void clearAiSession(); void syncContentScripts(); });
+chrome.runtime.onInstalled.addListener(() => { void restrictLocalStorage(); ensureContextMenu(); void syncContentScripts(); void chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { void restrictLocalStorage(); void clearAiSession(); void syncContentScripts(); void chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {}); });
+chrome.action?.onClicked?.addListener((tab) => {
+  if (!tab?.id || !tab.url || isRestrictedTabUrl(tab.url)) {
+    if (tab?.windowId != null) void chrome.sidePanel?.open?.({ windowId: tab.windowId }).catch(() => {});
+    return;
+  }
+  void chrome.scripting.executeScript({ target: { tabId: tab.id }, files: [EXTENSION_PATHS.drawer] }).catch(() => {
+    if (tab.windowId != null) void chrome.sidePanel?.open?.({ windowId: tab.windowId }).catch(() => {});
+  });
+});
 chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === CAPTURE_MENU_ID) void captureFromMenu(info, tab); });
 chrome.commands.onCommand.addListener((command) => { if (command === 'open-palette') void openPaletteInActiveTab(); });
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -85,6 +96,9 @@ chrome.alarms.onAlarm.addListener((alarm) => { if ([SYNC_ALARM, SYNC_DEBOUNCE_AL
 chrome.runtime.onStartup.addListener(() => { void scheduleLibrarySync(); });
 chrome.runtime.onInstalled.addListener(() => { void scheduleLibrarySync(); });
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === PACKAGE_RECOVERY_ALARM) return recoverPackages(); });
-chrome.runtime.onStartup.addListener(() => { void startPackageRecovery().catch(() => {}); });
-chrome.runtime.onInstalled.addListener(() => { void startPackageRecovery().catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { void startPackageRecovery().catch(() => {});
+void chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {}); });
+chrome.runtime.onInstalled.addListener(() => { void startPackageRecovery().catch(() => {});
+void chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {}); });
 void startPackageRecovery().catch(() => {});
+void chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {});

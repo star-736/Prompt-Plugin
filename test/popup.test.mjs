@@ -276,12 +276,8 @@ function holdRuntimeMessage(type) {
 
 test('GitHub Token can be saved, replaced and removed without rendering its value', async () => {
   click('[data-action="settings"]');
-  assert.match(document.querySelector('#app').textContent, /检查 Skill 更新时提高 API 请求额度/);
-  assert.match(document.querySelector('#app').textContent, /明文仅保存在当前浏览器配置文件中/);
-  assert.match(document.querySelector('#app').textContent, /不写入备份/);
   assert.match(document.querySelector('#github-token-form').parentElement.textContent, /GitHub Skill 收集 Token（可选）/);
-  assert.match(document.querySelector('#github-token-form').parentElement.textContent, /收集 Skill 文件包、检查 Skill 更新/);
-  assert.match(document.querySelector('#github-token-form').parentElement.textContent, /不参与资料库同步/);
+  assert.match(document.querySelector('#github-token-form').parentElement.textContent, /未配置/);
   for (const token of ['ghp_example', 'github_pat_replacement']) {
     document.querySelector('#github-token').value = token;
     document.querySelector('#github-token-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
@@ -348,16 +344,13 @@ test('saved skill asks to choose a folder instead of pretending it needs deliver
   click('[data-action="open-asset"][data-id="s1"]');
   await waitFor(() => document.querySelector('#editor-form'));
   assert.match(document.querySelector('#app').textContent, /投递到 Agent/);
-  assert.match(document.querySelector('#app').textContent, /默认只收藏/);
   assert.equal(document.querySelector('details.skill-delivery')?.open, true);
-  assert.match(document.querySelector('#app').textContent, /请先在设置中绑定/);
   assert.match(document.querySelector('#app').textContent, /未选择目录，请先在设置中绑定/);
   assert.equal(document.querySelector('[data-action="deliver-skill"][data-target="claude"]'), null);
   assert.equal(document.querySelector('[data-action="bind-agent-folder"]'), null);
   click('[data-action="open-agent-settings"]');
   await waitFor(() => document.querySelector('#agent-folder-list'));
   assert.match(document.querySelector('#app').textContent, /Agent 目录/);
-  assert.match(document.querySelector('#app').textContent, /地址栏|Command\+Shift\+G/);
   assert.equal(document.querySelector('[data-action="bind-agent-folder"][data-target="claude"]')?.textContent, '选择目录');
 });
 
@@ -446,11 +439,9 @@ test('settings bind agent folders without rewriting the GitHub Token form', asyn
   click('[data-action="settings"]');
   await waitFor(() => document.querySelector('#agent-folder-list'));
   assert.match(document.querySelector('#app').textContent, /Agent 目录/);
-  assert.match(document.querySelector('#app').textContent, /选择目录不会把库里的 Skill 写进去/);
   assert.equal(document.querySelectorAll('#agent-folder-list details.agent-folder-root').length, 1);
   assert.match(document.querySelector('#agent-folder-list').textContent, /Claude Code/);
   assert.equal(document.querySelectorAll('#agent-folder-list [data-action="bind-agent-folder"]').length, 5);
-  assert.match(document.querySelector('#app').textContent, /地址栏|Command\+Shift\+G/);
   document.querySelector('#github-token').value = 'ghp_keep_form';
   click('[data-action="bind-agent-folder"][data-target="cursor"]');
   await waitFor(() => /已记住/.test(toastText()));
@@ -459,7 +450,7 @@ test('settings bind agent folders without rewriting the GitHub Token form', asyn
   window.dispatchEvent(new window.Event('focus'));
   await flush(20);
   assert.equal(document.querySelector('#github-token').value, 'ghp_keep_form');
-  assert.match(document.querySelector('#app').textContent, /外来同名文件夹不会被当成可撤回投递/);
+  assert.match(document.querySelector('#agent-folder-list').textContent, /Cursor/);
 });
 
 test('delivered skill can be recalled and warns before library delete', async () => {
@@ -738,7 +729,7 @@ test('command tab: terminal and browser commands share categorization and origin
   // Commands are content-first: no title field, just a category and the body.
   assert.equal(document.querySelector('#editor-title-input'), null);
   assert.ok(document.querySelector('#editor-category'));
-  assert.match(document.querySelector('.editor-form').textContent, /终端命令或浏览器指令/);
+  assert.match(document.querySelector('#editor-content').placeholder, /git pull/);
 
   document.querySelector('#editor-content').value = 'codex --dangerously-bypass-approvals-and-sandbox';
   document.querySelector('#editor-content').dispatchEvent(new window.Event('input', { bubbles: true }));

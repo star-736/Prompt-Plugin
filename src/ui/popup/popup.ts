@@ -66,14 +66,40 @@ const confirmDescription = document.querySelector<HTMLElement>('#confirm-descrip
 const confirmAction = document.querySelector<HTMLButtonElement>('#confirm-action');
 const pageParams = new URLSearchParams(window.location.search);
 const standaloneTab = pageParams.get('mode') === 'tab';
+const drawerMode = pageParams.get('mode') === 'drawer';
+const sidePanelMode = !standaloneTab && (drawerMode || Boolean(chrome?.sidePanel));
 if (standaloneTab) {
   document.documentElement.classList.remove('toolbar-popup');
   document.querySelector<HTMLElement>('[data-action="open-tab"]').hidden = true;
+} else if (sidePanelMode) {
+  document.documentElement.classList.remove('toolbar-popup');
+  document.documentElement.classList.add('side-panel');
+}
+if (drawerMode) {
+  const closeButton = document.querySelector<HTMLElement>('[data-action="close-drawer"]');
+  if (closeButton) closeButton.hidden = false;
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || confirmDialog?.open) return;
+    if (state.categoryMenuOpen || state.sortMenuOpen) {
+      state.categoryMenuOpen = false;
+      state.sortMenuOpen = false;
+      render();
+      return;
+    }
+    window.parent?.postMessage?.({ type: 'fc-drawer-close' }, '*');
+  });
+  window.addEventListener('message', (event) => {
+    if (event.data?.type === 'fc-drawer-open' && state.view === 'library') {
+      const search = document.querySelector<HTMLInputElement>('#search');
+      search?.focus();
+      search?.select();
+    }
+  });
 }
 
 // Toolbar popups are auto-sized by the browser, with an 800 × 600 ceiling.
 // Set the document size; keep its content scrolling inside that rectangle.
-if (!standaloneTab) {
+if (!standaloneTab && !sidePanelMode) {
   const root = document.documentElement;
   const grip = document.querySelector<HTMLButtonElement>('#popup-resize');
   const resize = (width, height) => {
@@ -119,6 +145,7 @@ const labels = { generic: '通用 Prompt', skill: 'Skill', aigc: 'AIGC Prompt', 
 interface PopupState {
   database: Database;
   view: string; activeTab: AssetType; privacy: Privacy; search: string;
+  selectedIndex: number;
   categoryId: string; categoryMenuOpen: boolean; sortMenuOpen: boolean;
   unlockedPrivate: boolean; readOnly: boolean; notice: string;
   tabId: number; tabUrl: string; tabOrigin: string;
@@ -138,6 +165,7 @@ const state: PopupState = {
   activeTab: 'generic',
   privacy: 'normal',
   search: '',
+  selectedIndex: 0,
   categoryId: null,
   categoryMenuOpen: false,
   sortMenuOpen: false,
@@ -176,7 +204,10 @@ function syncFormValues(form: HTMLFormElement) {
 
 function syncDraftFeedback() {
   const status = document.querySelector<HTMLElement>('#library-sync-draft-status');
-  if (status) status.textContent = syncDraftMessage;
+  if (status) {
+    status.textContent = syncDraftMessage;
+    status.hidden = !syncDraftMessage;
+  }
 }
 
 function persistSyncForm(form: HTMLFormElement) {
@@ -369,7 +400,7 @@ function renderSiteHint() {
   const inPlace = state.database.settings.inPlace;
   if (!inPlace.enabled || !state.tabOrigin || !isPromptableSite(state.tabOrigin) || inPlace.sites.includes(state.tabOrigin) || inPlace.ignoredSites.includes(state.tabOrigin)) return '';
   const host = siteHost(state.tabOrigin);
-  return `<div class="site-hint"><span>要在 ${escapeHtml(host)} 用 // 或 ${SHORTCUT_LABEL} 取用，请先启用此站点。启用后当前页立即生效，不必刷新。</span><span class="site-hint-actions"><button class="button button-primary button-small" type="button" data-action="enable-current-site">启用</button><button class="button button-ghost button-small" type="button" data-action="ignore-current-site">忽略</button></span></div>`;
+  return `<div class="site-hint"><span>在 ${escapeHtml(host)} 启用就地取用？</span><span class="site-hint-actions"><button class="button button-primary button-small" type="button" data-action="enable-current-site">启用</button><button class="button button-ghost button-small" type="button" data-action="ignore-current-site">忽略</button></span></div>`;
 }
 
 function renderSortPicker() {
@@ -464,14 +495,25 @@ function previewFor(asset) {
   return asset.content.replace(/\s+/g, ' ').trim();
 }
 
+function visibleLibraryAssets() {
+  return assetsFor(state.database, { type: state.activeTab, privacy: activePrivacy(), query: state.search, categoryId: state.categoryId, sortBy: sortByFor(state.database, state.activeTab) });
+}
+
 function renderAssetList() {
-  const assets = assetsFor(state.database, { type: state.activeTab, privacy: activePrivacy(), query: state.search, categoryId: state.categoryId, sortBy: sortByFor(state.database, state.activeTab) });
+  const assets = visibleLibraryAssets();
+  if (state.selectedIndex >= assets.length) state.selectedIndex = Math.max(0, assets.length - 1);
   const githubCollect = state.activeTab === 'skill' ? '<button class="button button-ghost" type="button" data-action="collect-github-skill">从当前 GitHub 页面收集</button>' : '';
   const pinBtn = (asset) => asset.privacy === 'normal' ? `<button class="button button-ghost button-small pin-button ${asset.pinned ? 'is-pinned' : ''}" type="button" data-action="toggle-pin" data-id="${asset.id}">${asset.pinned ? '已置顶' : '置顶'}</button>` : '';
   if (!assets.length) return `<div class="empty-state"><p>暂无${escapeHtml(emptyName())}</p><div class="empty-actions"><button class="button button-primary" type="button" data-action="new-asset">新建${escapeHtml(emptyName())}</button>${githubCollect}</div></div>`;
-  return `<ul class="asset-list">${assets.map((asset) => `<li class="asset-row">
+  const metaFor = (asset) => {
+    const badges = [];
+    if (asset.categoryId) badges.push(`<span class="category-badge">${escapeHtml(categoryName(asset.categoryId))}</span>`);
+    if (asset.type === 'skill' && deliverySummary(asset).length) badges.push(`<span class="delivery-badge">已投递 ${escapeHtml(deliverySummary(asset).join('、'))}</span>`);
+    return badges.length ? `<span class="asset-meta">${badges.join('')}</span>` : '';
+  };
+  return `<ul class="asset-list">${assets.map((asset, index) => `<li class="asset-row${index === state.selectedIndex && (state.search || drawerMode) ? ' is-selected' : ''}">
     <button class="asset-open" type="button" data-action="open-asset" data-id="${asset.id}">
-      ${asset.type === 'aigc' ? `<span class="asset-aigc-content">${escapeHtml(asset.content)}</span>` : asset.type === 'command' ? `<span class="asset-command-content">${escapeHtml(asset.content)}</span><span class="asset-meta"><span class="category-badge">${escapeHtml(categoryName(asset.categoryId))}</span></span>` : `<span class="asset-title">${escapeHtml(displayTitle(asset))}</span><span class="asset-preview">${escapeHtml(previewFor(asset))}</span>${asset.privacy === 'normal' ? `<span class="asset-meta"><span class="category-badge">${escapeHtml(categoryName(asset.categoryId))}</span>${asset.type === 'skill' && deliverySummary(asset).length ? `<span class="delivery-badge">已投递 ${escapeHtml(deliverySummary(asset).join('、'))}</span>` : ''}</span>` : ''}`}
+      ${asset.type === 'aigc' ? `<span class="asset-aigc-content">${escapeHtml(asset.content)}</span>` : asset.type === 'command' ? `<span class="asset-command-content">${escapeHtml(asset.content)}</span>${metaFor(asset)}` : `<span class="asset-title">${escapeHtml(displayTitle(asset))}</span><span class="asset-preview">${escapeHtml(previewFor(asset))}</span>${asset.privacy === 'normal' ? metaFor(asset) : ''}`}
     </button>
     <div class="asset-actions">${pinBtn(asset)}<button class="button button-ghost button-small copy-button" type="button" data-action="copy-asset" data-id="${asset.id}">${promptTemplateEnabled(asset) ? '使用' : '复制'}</button><button class="button button-ghost button-small" type="button" data-action="delete-asset" data-id="${asset.id}">删除</button></div>
   </li>`).join('')}</ul>${githubCollect ? `<div class="library-secondary-action">${githubCollect}</div>` : ''}`;
@@ -482,7 +524,6 @@ function renderPrivateGate() {
   return `<div class="gate"><section class="gate-card">
     <div class="gate-icon">${lockIcon()}</div>
     <h1>${isSetup ? '设置隐私锁' : '私密库'}</h1>
-    <p>${isSetup ? '设置后，每次重新打开弹窗进入私密库时都需要输入密码。' : '输入隐私锁后查看内容。'}</p>
     <form class="editor-form" id="private-gate-form" data-mode="${isSetup ? 'setup' : 'unlock'}">
       <div class="field"><label>${isSetup ? '隐私锁密码' : '密码'}<input id="gate-password" type="password" minlength="6" autocomplete="${isSetup ? 'new-password' : 'current-password'}" required /></label></div>
       ${isSetup ? '<div class="field"><label>再次输入密码<input id="gate-confirm" type="password" minlength="6" autocomplete="new-password" required /></label></div>' : ''}
@@ -557,7 +598,6 @@ function renderSkillDelivery(asset) {
   }).join('');
   return `<details class="section-card skill-delivery" open>
     <summary class="agent-folder-summary"><span class="setting-title">投递到 Agent</span></summary>
-    <p>默认只收藏，不会写入任何 Agent 目录。请先在设置中绑定 Agent 目录，再按条投递或更新本地。投递可撤回；外来副本不会被撤回。</p>
     <div class="settings-list">${rows}</div>
   </details>`;
 }
@@ -578,26 +618,25 @@ function renderSettings() {
   const usage = usageSummary(state.database);
   const syncForm = state.librarySyncDraft ?? state.librarySync;
   return `${renderReadOnlyBanner()}${pageHeading('设置', 'library')}<div class="settings-list">
-    <div class="setting-row setting-row-stack"><div><div class="setting-title">资料库云同步（Cloudflare Worker / GitHub）</div><div class="setting-description">同步普通库及 Skill 文件，私密库与草稿仅保存在本机。可填自建 Cloudflare Worker 地址（https://...）和同步口令，或填 GitHub 私有仓库（owner/repo）和专用 Token。</div></div>
+    <div class="setting-row setting-row-stack"><div><div class="setting-title">资料库云同步</div></div>
       <form id="library-sync-form">
         <div class="library-sync-fields"><label>同步地址或私有仓库<input name="repository" aria-label="同步仓库" placeholder="https://xxx.workers.dev 或 owner/repo" value="${escapeHtml(syncForm?.repository ?? '')}" maxlength="200" required /></label><label>同步口令 / Token<input name="token" type="password" autocomplete="new-password" aria-label="同步专用 Token" placeholder="${state.librarySync?.configured ? '已配置；留空保留' : '粘贴同步口令或 Token'}" maxlength="512" /></label></div>
         <div class="library-sync-options"><label><input name="enabled" type="checkbox" ${syncForm?.enabled ? 'checked' : ''} />启用同步</label><label><input name="automatic" type="checkbox" ${syncForm?.automatic !== false ? 'checked' : ''} />自动同步</label></div>
-        <div class="library-sync-actions"><button class="button button-primary button-small" type="submit" ${state.librarySyncBusy ? 'disabled' : ''}>保存设置</button><button class="button button-ghost button-small" type="button" data-action="library-sync-now" ${state.librarySyncBusy ? 'disabled' : ''}>${state.librarySyncBusy ? '正在同步…' : '立即同步'}</button><button class="button button-ghost button-small" type="button" data-action="library-sync-remove">移除设置</button></div>
+        <div class="library-sync-actions"><button class="button button-primary button-small" type="submit" ${state.librarySyncBusy ? 'disabled' : ''}>保存设置</button><button class="button button-ghost button-small" type="button" data-action="library-sync-now" ${state.librarySyncBusy ? 'disabled' : ''}>${state.librarySyncBusy ? '正在同步…' : '立即同步'}</button><button class="button button-ghost button-small" type="button" data-action="library-sync-remove">移除设置</button>${state.librarySyncDraft ? '<button class="button button-ghost button-small" type="button" data-action="library-sync-draft-discard">放弃暂存</button>' : ''}</div>
         <div class="library-sync-status ${state.librarySync?.status?.state === 'error' ? 'is-error' : ''}" role="status">${escapeHtml(state.librarySync?.status?.message ?? '尚未同步')}${state.librarySync?.status?.lastSyncedAt ? ` · ${new Date(state.librarySync.status.lastSyncedAt).toLocaleString()}` : ''}</div>
-        <div class="library-sync-status">未保存的输入仅在本次浏览器会话暂存，关闭弹窗后可恢复；点击「保存设置」才应用。<button class="button button-ghost button-small" type="button" data-action="library-sync-draft-discard">放弃暂存</button></div>
-        <div id="library-sync-draft-status" class="library-sync-status" role="status">${escapeHtml(syncDraftMessage)}</div>
+        <div id="library-sync-draft-status" class="library-sync-status" role="status"${syncDraftMessage ? '' : ' hidden'}>${escapeHtml(syncDraftMessage)}</div>
       </form></div>
-    <div class="setting-row setting-row-stack"><div><div class="setting-title">GitHub Skill 收集 Token（可选）</div><div class="setting-description">${state.githubTokenConfigured ? '已配置，输入新 Token 可替换。' : '未配置，使用匿名请求额度。'}用于从公开 GitHub 仓库收集 Skill 文件包、检查 Skill 更新时提高 API 请求额度。不配置也能使用，但更容易触发限流。此 Token 不参与资料库同步，与上方同步 Token 独立保存。明文仅保存在当前浏览器配置文件中，不写入备份，表单不回显；能访问此配置文件的人可以读取。</div></div><form id="github-token-form"><input id="github-token" type="password" autocomplete="new-password" aria-label="GitHub Skill 收集 Token" placeholder="粘贴 Skill 收集 Token（可选）" maxlength="512" required /><button class="button button-primary button-small" type="submit">保存 Token</button><button class="button button-ghost button-small" type="button" data-action="remove-github-token">移除 Token</button><div id="github-token-status" role="status"></div></form></div>
-    <div class="setting-row"><div><div class="setting-title">隐私锁</div><div class="setting-description">${lockStatus}。重设不会删除私密内容。</div></div><button class="button button-ghost button-small" type="button" data-action="reset-lock">${hasPrivacyLock(state.database) ? '重设隐私锁' : '设置隐私锁'}</button></div>
-    <div class="setting-row setting-row-stack"><div><div class="setting-title">后台 AI 整理</div><div class="setting-description">${escapeHtml(status)}${current ? ` 当前 Provider：${escapeHtml(current.label)}。` : ' 还未配置 Provider。'}</div></div><div class="setting-actions"><label class="switch-label"><input id="ai-enabled" type="checkbox" ${ai.enabled ? 'checked' : ''} />开启</label><button class="button button-ghost button-small" type="button" data-action="manage-providers">Provider</button></div></div>
-    <div class="setting-row setting-row-stack"><div><div class="setting-title">就地取用</div><div class="setting-description">在启用站点的输入框输入 // 或按 ${SHORTCUT_LABEL} 调出取用面板。已启用 ${inPlace.sites.length} 个站点。实际快捷键以 edge://extensions/shortcuts（Chrome 为 chrome://extensions/shortcuts）为准；被浏览器占用时可在那里改绑。</div></div><div class="setting-actions"><label class="switch-label"><input id="inplace-enabled" type="checkbox" ${inPlace.enabled ? 'checked' : ''} />开启</label><label class="switch-label"><input id="inplace-trigger" type="checkbox" ${inPlace.triggerEnabled ? 'checked' : ''} />// 触发符</label><button class="button button-ghost button-small" type="button" data-action="manage-sites">站点</button></div></div>
+    <div class="setting-row setting-row-stack"><div><div class="setting-title">GitHub Skill 收集 Token（可选）</div><div class="setting-description">${state.githubTokenConfigured ? '已配置' : '未配置'}</div></div><form id="github-token-form"><input id="github-token" type="password" autocomplete="new-password" aria-label="GitHub Skill 收集 Token" placeholder="粘贴 Token（可选）" maxlength="512" required /><button class="button button-primary button-small" type="submit">保存 Token</button><button class="button button-ghost button-small" type="button" data-action="remove-github-token">移除 Token</button><div id="github-token-status" role="status"></div></form></div>
+    <div class="setting-row"><div><div class="setting-title">隐私锁</div><div class="setting-description">${lockStatus}</div></div><button class="button button-ghost button-small" type="button" data-action="reset-lock">${hasPrivacyLock(state.database) ? '重设隐私锁' : '设置隐私锁'}</button></div>
+    <div class="setting-row setting-row-stack"><div><div class="setting-title">后台 AI 整理</div><div class="setting-description">${escapeHtml(status)}${current ? ` · ${escapeHtml(current.label)}` : ''}</div></div><div class="setting-actions"><label class="switch-label"><input id="ai-enabled" type="checkbox" ${ai.enabled ? 'checked' : ''} />开启</label><button class="button button-ghost button-small" type="button" data-action="manage-providers">Provider</button></div></div>
+    <div class="setting-row setting-row-stack"><div><div class="setting-title">就地取用</div><div class="setting-description">${inPlace.sites.length} 个站点 · // 或 ${SHORTCUT_LABEL}</div></div><div class="setting-actions"><label class="switch-label"><input id="inplace-enabled" type="checkbox" ${inPlace.enabled ? 'checked' : ''} />开启</label><label class="switch-label"><input id="inplace-trigger" type="checkbox" ${inPlace.triggerEnabled ? 'checked' : ''} />// 触发符</label><button class="button button-ghost button-small" type="button" data-action="manage-sites">站点</button></div></div>
     <div class="setting-row"><div><div class="setting-title">取用概览</div><div class="setting-description">本周 ${usage.week} 次 · 近 30 天 ${usage.month} 次 · 累计 ${usage.total} 次</div></div><span></span></div>
-    <div class="setting-row"><div><div class="setting-title">整理现有内容</div><div class="setting-description">仅处理通用 Prompt 与 Skill；AIGC 永不发送。</div></div><button class="button button-ghost button-small" type="button" data-action="organize-existing">整理</button></div>
-    <div class="setting-row"><div><div class="setting-title">分类结构建议</div><div class="setting-description">已有分类的合并、重命名或拆分必须由你确认应用。</div></div><button class="button button-ghost button-small" type="button" data-action="view-proposals">${ai.proposals.filter((proposal) => proposal.status === 'pending').length ? '查看建议' : '暂无建议'}</button></div>
-    <div class="setting-row"><div><div class="setting-title">整理阈值</div><div class="setting-description">未分类 ${ai.thresholds.uncategorized} 条；结构检查 ${ai.thresholds.restructureChanges} 条 / ${ai.thresholds.restructureDays} 天。</div></div><button class="button button-ghost button-small" type="button" data-action="edit-ai-thresholds">调整</button></div>
+    <div class="setting-row"><div><div class="setting-title">整理现有内容</div></div><button class="button button-ghost button-small" type="button" data-action="organize-existing">整理</button></div>
+    <div class="setting-row"><div><div class="setting-title">分类结构建议</div></div><button class="button button-ghost button-small" type="button" data-action="view-proposals">${ai.proposals.filter((proposal) => proposal.status === 'pending').length ? '查看建议' : '暂无建议'}</button></div>
+    <div class="setting-row"><div><div class="setting-title">整理阈值</div><div class="setting-description">未分类 ${ai.thresholds.uncategorized} 条 · 结构检查 ${ai.thresholds.restructureChanges} 条 / ${ai.thresholds.restructureDays} 天</div></div><button class="button button-ghost button-small" type="button" data-action="edit-ai-thresholds">调整</button></div>
     <div id="agent-folder-list">${renderAgentFolderRows()}</div>
-    <div class="setting-row"><div><div class="setting-title">导出全部数据</div><div class="setting-description">导出一个包含普通与私密内容的 JSON 备份文件。</div></div><button class="button button-ghost button-small" type="button" data-action="export-backup">导出</button></div>
-    <div class="setting-row"><div><div class="setting-title">导入备份</div><div class="setting-description">只合并新内容，不覆盖或删除已有条目。</div></div><button class="button button-ghost button-small" type="button" data-action="import-backup">导入</button></div>
+    <div class="setting-row"><div><div class="setting-title">导出全部数据</div></div><button class="button button-ghost button-small" type="button" data-action="export-backup">导出</button></div>
+    <div class="setting-row"><div><div class="setting-title">导入备份</div></div><button class="button button-ghost button-small" type="button" data-action="import-backup">导入</button></div>
   </div>`;
 }
 
@@ -617,7 +656,7 @@ function renderAgentFolderRows() {
     return `<div class="setting-row agent-folder-child"><div><div class="setting-title">${escapeHtml(target.label)}</div><div class="setting-description">${escapeHtml(status)}</div></div><div class="setting-actions">${buttons.join('')}</div></div>`;
   }).join('');
   return `<details class="agent-folder-root" open>
-    <summary class="agent-folder-summary"><span class="setting-title">Agent 目录</span><span class="setting-description">选择目录不会把库里的 Skill 写进去；投递仍要在 Skill 详情里逐条确认。绑定后会查看该目录，外来同名文件夹不会被当成可撤回投递。${escapeHtml(agentFolderBindGuide())}</span></summary>
+    <summary class="agent-folder-summary"><span class="setting-title">Agent 目录</span></summary>
     <div class="agent-folder-tree">${nodes}</div>
   </details>`;
 }
@@ -688,13 +727,13 @@ async function refreshBindingsAndDisk() {
 
 function renderProviders() {
   const providers = state.database.ai.providers;
-  return `${pageHeading('Provider', 'settings')}<div class="provider-intro">API Key 只会以隐私锁密码加密后保存。本次浏览器会话首次使用后台 AI 时解锁一次。</div><div class="settings-list">${providers.map((provider) => `<div class="setting-row"><div><div class="setting-title">${escapeHtml(provider.label)}${provider.id === state.database.ai.activeProviderId ? ' · 当前' : ''}</div><div class="setting-description">${escapeHtml(provider.model)} · ${escapeHtml(provider.baseUrl)}</div></div><div class="setting-actions"><button class="button button-ghost button-small" type="button" data-action="activate-provider" data-id="${provider.id}">设为当前</button><button class="button button-ghost button-small" type="button" data-action="test-provider" data-id="${provider.id}">测试</button><button class="button button-ghost button-small" type="button" data-action="edit-provider" data-id="${provider.id}">编辑</button><button class="button button-danger button-small" type="button" data-action="delete-provider" data-id="${provider.id}">删除</button></div></div>`).join('') || '<div class="empty-state compact-empty"><p>暂无 Provider</p></div>'}</div><div class="editor-footer"><button class="button button-primary" type="button" data-action="new-provider">+ 添加 Provider</button></div>`;
+  return `${pageHeading('Provider', 'settings')}<div class="settings-list">${providers.map((provider) => `<div class="setting-row"><div><div class="setting-title">${escapeHtml(provider.label)}${provider.id === state.database.ai.activeProviderId ? ' · 当前' : ''}</div><div class="setting-description">${escapeHtml(provider.model)} · ${escapeHtml(provider.baseUrl)}</div></div><div class="setting-actions"><button class="button button-ghost button-small" type="button" data-action="activate-provider" data-id="${provider.id}">设为当前</button><button class="button button-ghost button-small" type="button" data-action="test-provider" data-id="${provider.id}">测试</button><button class="button button-ghost button-small" type="button" data-action="edit-provider" data-id="${provider.id}">编辑</button><button class="button button-danger button-small" type="button" data-action="delete-provider" data-id="${provider.id}">删除</button></div></div>`).join('') || '<div class="empty-state compact-empty"><p>暂无 Provider</p></div>'}</div><div class="editor-footer"><button class="button button-primary" type="button" data-action="new-provider">+ 添加 Provider</button></div>`;
 }
 
 function renderProviderEditor() {
   const existing = state.providerEditId ? state.database.ai.providers.find((provider) => provider.id === state.providerEditId) : null;
   const provider: ProviderInput = existing ?? { kind: 'openai', label: 'OpenAI', baseUrl: PROVIDER_PRESETS.openai.baseUrl, model: PROVIDER_PRESETS.openai.modelHint };
-  return `${pageHeading(existing ? '编辑 Provider' : '添加 Provider', 'manage-providers')}<form class="editor-form" id="provider-form" data-id="${escapeHtml(provider.id ?? '')}"><div class="field"><label>Provider<select id="provider-kind">${Object.entries(PROVIDER_PRESETS).map(([key, item]) => `<option value="${key}" ${provider.kind === key ? 'selected' : ''}>${item.label}</option>`).join('')}</select></label></div><div class="field"><label>显示名称<input id="provider-label" maxlength="60" value="${escapeHtml(provider.label)}" required /></label></div><div class="field"><label>Base URL<input id="provider-base-url" value="${escapeHtml(provider.baseUrl)}" required /></label></div><div class="field"><label>Model ID<input id="provider-model" value="${escapeHtml(provider.model)}" required /></label></div><div class="field"><label>${existing ? '新的 API Key（留空则保留原 Key）' : 'API Key'}<input id="provider-api-key" type="password" autocomplete="off" ${existing ? '' : 'required'} /></label></div><div class="field"><label>隐私锁密码<input id="provider-password" type="password" autocomplete="current-password" required /></label><p class="form-help">用于加密 API Key；FutureContext 不会长期明文保存它。</p></div><button class="button button-primary" type="submit">保存 Provider</button></form>`;
+  return `${pageHeading(existing ? '编辑 Provider' : '添加 Provider', 'manage-providers')}<form class="editor-form" id="provider-form" data-id="${escapeHtml(provider.id ?? '')}"><div class="field"><label>Provider<select id="provider-kind">${Object.entries(PROVIDER_PRESETS).map(([key, item]) => `<option value="${key}" ${provider.kind === key ? 'selected' : ''}>${item.label}</option>`).join('')}</select></label></div><div class="field"><label>显示名称<input id="provider-label" maxlength="60" value="${escapeHtml(provider.label)}" required /></label></div><div class="field"><label>Base URL<input id="provider-base-url" value="${escapeHtml(provider.baseUrl)}" required /></label></div><div class="field"><label>Model ID<input id="provider-model" value="${escapeHtml(provider.model)}" required /></label></div><div class="field"><label>${existing ? '新的 API Key（留空则保留原 Key）' : 'API Key'}<input id="provider-api-key" type="password" autocomplete="off" ${existing ? '' : 'required'} /></label></div><div class="field"><label>隐私锁密码<input id="provider-password" type="password" autocomplete="current-password" required /></label></div><button class="button button-primary" type="submit">保存 Provider</button></form>`;
 }
 
 function renderThresholds() {
@@ -703,7 +742,7 @@ function renderThresholds() {
 }
 
 function renderAiUnlock() {
-  return `<div class="gate"><section class="gate-card"><div class="gate-icon">${lockIcon()}</div><h1>解锁后台 AI</h1><p>本次 Edge 浏览器会话只需输入一次。API Key 不会长期明文保存。</p><form class="editor-form" id="ai-unlock-form"><div class="field"><label>隐私锁密码<input id="ai-unlock-password" type="password" autocomplete="current-password" required /></label></div><p class="form-help" id="ai-unlock-error" hidden></p><button class="button button-primary" type="submit">解锁并继续</button></form><button class="back-button" type="button" data-action="manage-providers">返回 Provider</button></section></div>`;
+  return `<div class="gate"><section class="gate-card"><div class="gate-icon">${lockIcon()}</div><h1>解锁后台 AI</h1><form class="editor-form" id="ai-unlock-form"><div class="field"><label>隐私锁密码<input id="ai-unlock-password" type="password" autocomplete="current-password" required /></label></div><p class="form-help" id="ai-unlock-error" hidden></p><button class="button button-primary" type="submit">解锁并继续</button></form><button class="back-button" type="button" data-action="manage-providers">返回 Provider</button></section></div>`;
 }
 
 function renderProposals() {
@@ -728,7 +767,7 @@ function renderPackageDetail() {
 }
 
 function renderLockReset() {
-  return `<div class="gate"><section class="gate-card"><div class="gate-icon">${lockIcon()}</div><h1>设置新的隐私锁</h1><p>重设后可直接进入私密库并设置新密码。</p><form class="editor-form" id="reset-lock-form"><div class="field"><label>新密码<input id="reset-password" type="password" minlength="6" autocomplete="new-password" required /></label></div><div class="field"><label>再次输入密码<input id="reset-confirm" type="password" minlength="6" autocomplete="new-password" required /></label></div><p class="form-help" id="reset-error" hidden></p><button class="button button-primary" type="submit">设置新密码</button></form><button class="back-button" type="button" data-action="settings">返回设置</button></section></div>`;
+  return `<div class="gate"><section class="gate-card"><div class="gate-icon">${lockIcon()}</div><h1>设置新的隐私锁</h1><form class="editor-form" id="reset-lock-form"><div class="field"><label>新密码<input id="reset-password" type="password" minlength="6" autocomplete="new-password" required /></label></div><div class="field"><label>再次输入密码<input id="reset-confirm" type="password" minlength="6" autocomplete="new-password" required /></label></div><p class="form-help" id="reset-error" hidden></p><button class="button button-primary" type="submit">设置新密码</button></form><button class="back-button" type="button" data-action="settings">返回设置</button></section></div>`;
 }
 
 function renderSites() {
@@ -736,7 +775,7 @@ function renderSites() {
   const extra = state.database.settings.inPlace.sites.filter((origin) => !SITE_PRESETS.some((preset) => preset.origin === origin));
   const presetRows = SITE_PRESETS.map((preset) => `<div class="setting-row"><div><div class="setting-title">${escapeHtml(preset.label)}</div><div class="setting-description">${escapeHtml(siteHost(preset.origin))}</div></div><button class="button button-ghost button-small" type="button" data-action="${enabled.has(preset.origin) ? 'disable-site' : 'enable-site'}" data-origin="${escapeHtml(preset.origin)}">${enabled.has(preset.origin) ? '停用' : '启用'}</button></div>`).join('');
   const extraRows = extra.map((origin) => `<div class="setting-row"><div><div class="setting-title">${escapeHtml(siteHost(origin))}</div><div class="setting-description">${escapeHtml(origin)}</div></div><button class="button button-ghost button-small" type="button" data-action="disable-site" data-origin="${escapeHtml(origin)}">停用</button></div>`).join('');
-  return `${renderReadOnlyBanner()}${pageHeading('启用站点', 'settings')}<div class="provider-intro">只有启用站点会加载取用面板；FutureContext 只读取你正在输入的输入框里的文字以识别 //。停用会同时撤销该网站的权限。</div><form class="inline-create" id="site-form"><input id="site-origin" placeholder="例如 chat.example.com" required /><button class="button button-primary" type="submit">启用</button></form><div class="settings-list">${presetRows}${extraRows}</div>`;
+  return `${renderReadOnlyBanner()}${pageHeading('启用站点', 'settings')}<form class="inline-create" id="site-form"><input id="site-origin" placeholder="例如 chat.example.com" required /><button class="button button-primary" type="submit">启用</button></form><div class="settings-list">${presetRows}${extraRows}</div>`;
 }
 
 let renderedView = null;
@@ -767,6 +806,14 @@ function render() {
   }
   if (state.view === 'editor') editor.feedback();
   if (state.view === 'prompt-use') promptUse.feedback();
+  for (const menu of document.querySelectorAll<HTMLElement>('.category-menu:not([hidden])')) {
+    const picker = menu.parentElement;
+    const rect = picker?.getBoundingClientRect();
+    const menuWidth = menu.offsetWidth || 190;
+    const overflowRight = rect ? rect.left + menuWidth > window.innerWidth - 12 : false;
+    const fitsRightAligned = rect ? rect.right - menuWidth >= 12 : false;
+    menu.classList.toggle('align-right', overflowRight && fitsRightAligned);
+  }
   const navigation = document.querySelector<HTMLElement>('.skill-navigation');
   if (navigation) navigation.scrollTop = navigationScroll;
   if (viewChanged) {
@@ -779,6 +826,7 @@ async function setNormalTab(tab) {
   state.activeTab = tab;
   state.privacy = 'normal';
   state.search = '';
+  state.selectedIndex = 0;
   state.categoryId = null;
   await commit((db) => setLastNormalTab(db, tab));
   render();
@@ -1155,6 +1203,7 @@ async function handleClick(event: MouseEvent) {
     finally { button.disabled = false; }
     return;
   }
+  if (action === 'close-drawer') { window.parent?.postMessage?.({ type: 'fc-drawer-close' }, '*'); return; }
   if (action === 'home') return state.view === 'editor' ? editor.requestReturn() : (state.view = 'library', render());
   if (action === 'library-sync-remove' || action === 'library-sync-draft-discard') {
     if (state.librarySyncBusy) return;
@@ -1477,12 +1526,38 @@ async function initialize() {
       render();
     });
     render();
+    if (sidePanelMode && state.view === 'library') document.querySelector<HTMLInputElement>('#search')?.focus();
   } catch {
     app.innerHTML = '<div class="empty-state"><p>无法读取本地资料库。</p></div>';
   }
 }
 
 document.addEventListener('click', (event) => { void handleClick(event); });
+app.addEventListener('keydown', (event) => {
+  const targetElement = event.target as HTMLElement;
+  if (targetElement.id !== 'search' || state.view !== 'library' || state.categoryMenuOpen || state.sortMenuOpen) return;
+  const assets = visibleLibraryAssets();
+  if (!assets.length) return;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    state.selectedIndex = event.key === 'ArrowDown'
+      ? Math.min(assets.length - 1, state.selectedIndex + 1)
+      : Math.max(0, state.selectedIndex - 1);
+    const rows = document.querySelectorAll<HTMLElement>('.asset-row');
+    rows.forEach((row, index) => row.classList.toggle('is-selected', index === state.selectedIndex));
+    rows[state.selectedIndex]?.scrollIntoView?.({ block: 'nearest' });
+    return;
+  }
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    const asset = assets[state.selectedIndex] ?? assets[0];
+    if (!asset) return;
+    if (promptTemplateEnabled(asset)) { openPromptUse(asset); return; }
+    void copyText(formatSkillInsert(asset.content, asset.type), { recordId: asset.id }).then(() => {
+      if (drawerMode) setTimeout(() => window.parent?.postMessage?.({ type: 'fc-drawer-close' }, '*'), 180);
+    });
+  }
+});
 app.addEventListener('input', (event) => {
   const targetElement = event.target as HTMLInputElement;
   if (targetElement.closest('#prompt-use-form')) { promptUse.input(event.target as HTMLTextAreaElement); return; }
@@ -1490,6 +1565,7 @@ app.addEventListener('input', (event) => {
   if (syncForm) { void persistSyncForm(syncForm); return; }
   if (targetElement.id === 'search') {
     state.search = targetElement.value;
+    state.selectedIndex = 0;
     render();
     const search = document.querySelector<HTMLInputElement>('#search');
     search?.focus();
