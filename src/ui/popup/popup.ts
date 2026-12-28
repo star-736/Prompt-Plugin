@@ -165,7 +165,7 @@ const state: PopupState = {
   activeTab: 'generic',
   privacy: 'normal',
   search: '',
-  selectedIndex: 0,
+  selectedIndex: -1,
   categoryId: null,
   categoryMenuOpen: false,
   sortMenuOpen: false,
@@ -501,7 +501,7 @@ function visibleLibraryAssets() {
 
 function renderAssetList() {
   const assets = visibleLibraryAssets();
-  if (state.selectedIndex >= assets.length) state.selectedIndex = Math.max(0, assets.length - 1);
+  if (state.selectedIndex >= assets.length) state.selectedIndex = assets.length ? assets.length - 1 : -1;
   const githubCollect = state.activeTab === 'skill' ? '<button class="button button-ghost" type="button" data-action="collect-github-skill">从当前 GitHub 页面收集</button>' : '';
   const pinBtn = (asset) => asset.privacy === 'normal' ? `<button class="button button-ghost button-small pin-button ${asset.pinned ? 'is-pinned' : ''}" type="button" data-action="toggle-pin" data-id="${asset.id}">${asset.pinned ? '已置顶' : '置顶'}</button>` : '';
   if (!assets.length) return `<div class="empty-state"><p>暂无${escapeHtml(emptyName())}</p><div class="empty-actions"><button class="button button-primary" type="button" data-action="new-asset">新建${escapeHtml(emptyName())}</button>${githubCollect}</div></div>`;
@@ -511,7 +511,7 @@ function renderAssetList() {
     if (asset.type === 'skill' && deliverySummary(asset).length) badges.push(`<span class="delivery-badge">已投递 ${escapeHtml(deliverySummary(asset).join('、'))}</span>`);
     return badges.length ? `<span class="asset-meta">${badges.join('')}</span>` : '';
   };
-  return `<ul class="asset-list">${assets.map((asset, index) => `<li class="asset-row${index === state.selectedIndex && (state.search || drawerMode) ? ' is-selected' : ''}">
+  return `<ul class="asset-list">${assets.map((asset, index) => `<li class="asset-row${state.selectedIndex >= 0 && index === state.selectedIndex ? ' is-selected' : ''}">
     <button class="asset-open" type="button" data-action="open-asset" data-id="${asset.id}">
       ${asset.type === 'aigc' ? `<span class="asset-aigc-content">${escapeHtml(asset.content)}</span>` : asset.type === 'command' ? `<span class="asset-command-content">${escapeHtml(asset.content)}</span>${metaFor(asset)}` : `<span class="asset-title">${escapeHtml(displayTitle(asset))}</span><span class="asset-preview">${escapeHtml(previewFor(asset))}</span>${asset.privacy === 'normal' ? metaFor(asset) : ''}`}
     </button>
@@ -826,7 +826,7 @@ async function setNormalTab(tab) {
   state.activeTab = tab;
   state.privacy = 'normal';
   state.search = '';
-  state.selectedIndex = 0;
+  state.selectedIndex = -1;
   state.categoryId = null;
   await commit((db) => setLastNormalTab(db, tab));
   render();
@@ -1541,14 +1541,15 @@ app.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault();
     state.selectedIndex = event.key === 'ArrowDown'
-      ? Math.min(assets.length - 1, state.selectedIndex + 1)
-      : Math.max(0, state.selectedIndex - 1);
+      ? (state.selectedIndex < 0 ? 0 : Math.min(assets.length - 1, state.selectedIndex + 1))
+      : (state.selectedIndex < 0 ? assets.length - 1 : Math.max(0, state.selectedIndex - 1));
     const rows = document.querySelectorAll<HTMLElement>('.asset-row');
     rows.forEach((row, index) => row.classList.toggle('is-selected', index === state.selectedIndex));
     rows[state.selectedIndex]?.scrollIntoView?.({ block: 'nearest' });
     return;
   }
   if (event.key === 'Enter') {
+    if (state.selectedIndex < 0 && !state.search.trim()) return;
     event.preventDefault();
     const asset = assets[state.selectedIndex] ?? assets[0];
     if (!asset) return;
@@ -1565,7 +1566,7 @@ app.addEventListener('input', (event) => {
   if (syncForm) { void persistSyncForm(syncForm); return; }
   if (targetElement.id === 'search') {
     state.search = targetElement.value;
-    state.selectedIndex = 0;
+    state.selectedIndex = state.search.trim() ? 0 : -1;
     render();
     const search = document.querySelector<HTMLInputElement>('#search');
     search?.focus();
