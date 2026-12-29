@@ -561,8 +561,18 @@ function renderSkillWorkspace() {
 function categoryOptions(type, privacy, selectedId, creating = false) {
   if (privacy === 'private' || type === 'aigc') return '';
   const options = categoriesFor(state.database, scopeFor(type, privacy));
-  return `<div class="field"><label>分类<select id="editor-category"><option value="">未分类</option>${options.map((category) => `<option value="${category.id}" ${selectedId === category.id ? 'selected' : ''}>${escapeHtml(category.name)}</option>`).join('')}</select></label>
-    ${creating ? `<div class="inline-create editor-category-create"><input id="editor-new-category" maxlength="40" placeholder="新建分类" /><button class="button button-soft button-small" type="button" data-action="create-category-from-editor">创建</button><button class="button button-ghost button-small" type="button" data-action="cancel-category-from-editor">取消</button></div>` : '<button class="inline-action" type="button" data-action="new-category-from-editor">+ 新建分类</button>'}
+  const selectedName = options.find((category) => category.id === selectedId)?.name ?? '未分类';
+  return `<div class="field">
+    <div class="field-head"><label for="editor-category">分类</label>${creating ? '' : '<button class="inline-action" type="button" data-action="new-category-from-editor">+ 新建分类</button>'}</div>
+    <div class="editor-select-wrap">
+      <select id="editor-category" class="sr-only" tabindex="-1" aria-hidden="true"><option value="">未分类</option>${options.map((category) => `<option value="${category.id}" ${selectedId === category.id ? 'selected' : ''}>${escapeHtml(category.name)}</option>`).join('')}</select>
+      <button class="editor-select-trigger" type="button" data-action="toggle-editor-category" aria-expanded="false"><span>${escapeHtml(selectedName)}</span>${chevronIcon()}</button>
+      <div class="category-menu editor-category-menu" hidden>
+        <button class="menu-item ${!selectedId ? 'is-active' : ''}" type="button" data-action="pick-editor-category" data-value="">未分类</button>
+        ${options.map((category) => `<button class="menu-item ${selectedId === category.id ? 'is-active' : ''}" type="button" data-action="pick-editor-category" data-value="${category.id}">${escapeHtml(category.name)}</button>`).join('')}
+      </div>
+    </div>
+    ${creating ? `<div class="inline-create editor-category-create"><input id="editor-new-category" maxlength="40" placeholder="输入新分类名称" /><button class="button button-soft button-small" type="button" data-action="create-category-from-editor">创建</button><button class="button button-ghost button-small" type="button" data-action="cancel-category-from-editor">取消</button></div>` : ''}
   </div>`;
 }
 
@@ -577,7 +587,7 @@ function renderEditor() {
   const existing = assetId ? assetById(assetId) : null;
   return editor.render({
     readOnlyBanner: renderReadOnlyBanner(),
-    heading: pageHeading(`${existing ? '编辑' : '新建'}${labels[type]}`, 'editor-back'),
+    heading: pageHeading(`${existing ? '编辑' : '新建'} ${labels[type]}`, 'editor-back'),
     categories: categoryOptions(type, privacy, values.categoryId, categoryCreating),
     delivery: existing?.type === 'skill' ? renderSkillDelivery(existing) : ''
   });
@@ -816,7 +826,7 @@ function render() {
   const viewChanged = state.view !== renderedView;
   renderedView = state.view;
   if (state.view !== 'prompt-use') promptUse.clear();
-  if (state.view === 'prompt-use') app.innerHTML = `${renderReadOnlyBanner()}${pageHeading(`使用${labels[promptUse.current.asset.type]}`, 'prompt-back')}${promptUse.render()}`;
+  if (state.view === 'prompt-use') app.innerHTML = `${renderReadOnlyBanner()}${pageHeading(`使用 ${labels[promptUse.current.asset.type]}`, 'prompt-back')}${promptUse.render()}`;
   else if (state.view === 'editor') app.innerHTML = renderEditor();
   else if (state.view === 'categories') app.innerHTML = renderReadOnlyBanner() + renderCategories();
   else if (state.view === 'settings') app.innerHTML = renderSettings();
@@ -1212,6 +1222,13 @@ async function handleClick(event: MouseEvent) {
   const readerLink = targetElement.closest<HTMLAnchorElement>('.skill-markdown a');
   if (readerLink?.dataset.readerFile) { event.preventDefault(); reader.readFile(readerLink.dataset.readerFile, readerLink.dataset.readerHash); return; }
   if (readerLink?.dataset.readerHash !== undefined) { event.preventDefault(); reader.scrollHeading(readerLink.dataset.readerHash); return; }
+  if (!targetElement.closest('.editor-select-wrap')) {
+    document.querySelectorAll<HTMLElement>('.editor-category-menu:not([hidden])').forEach((menu) => {
+      menu.hidden = true;
+      menu.previousElementSibling?.setAttribute('aria-expanded', 'false');
+      menu.previousElementSibling?.classList.remove('is-open');
+    });
+  }
   const button = targetElement.closest('button');
   if (!button) {
     if (!targetElement.closest('.category-picker') && (state.categoryMenuOpen || state.sortMenuOpen)) {
@@ -1308,6 +1325,39 @@ async function handleClick(event: MouseEvent) {
     }
     const content = formatSkillInsert(values.content, editor.current?.type);
     return editor.current?.assetId ? copyText(content, { recordId: editor.current.assetId }) : copyText(content);
+  }
+  if (action === 'toggle-editor-category') {
+    const wrap = button.closest('.editor-select-wrap');
+    const menu = wrap?.querySelector<HTMLElement>('.editor-category-menu');
+    if (menu) {
+      const opening = Boolean(menu.hidden);
+      menu.hidden = !opening;
+      button.setAttribute('aria-expanded', String(opening));
+      button.classList.toggle('is-open', opening);
+    }
+    return;
+  }
+  if (action === 'pick-editor-category') {
+    const wrap = button.closest('.editor-select-wrap');
+    const select = wrap?.querySelector<HTMLSelectElement>('#editor-category');
+    const trigger = wrap?.querySelector<HTMLButtonElement>('.editor-select-trigger');
+    const menu = wrap?.querySelector<HTMLElement>('.editor-category-menu');
+    const value = button.dataset.value ?? '';
+    if (select) {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (trigger) {
+      const label = trigger.querySelector('span');
+      if (label) label.textContent = button.textContent ?? '未分类';
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.classList.remove('is-open');
+    }
+    if (menu) {
+      menu.querySelectorAll<HTMLElement>('.menu-item').forEach((item) => item.classList.toggle('is-active', item === button));
+      menu.hidden = true;
+    }
+    return;
   }
   if (action === 'new-category-from-editor') return state.view === 'package-detail' ? beginPackageCategoryCreate() : editor.beginCategoryCreate();
   if (action === 'create-category-from-editor') return state.view === 'package-detail' ? createPackageCategory() : editor.createCategory();

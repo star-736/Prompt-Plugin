@@ -217,26 +217,38 @@ export function createAssetEditor({ getDatabase, commit, onChange, onExit, showC
     const existing = assetId ? getDatabase().assets.find((asset) => asset.id === assetId) : null;
     const isSkill = type === 'skill';
     const isCommand = type === 'command';
-    const titleField = type === 'generic' ? '<div class="field"><label>标题（可选）<input id="editor-title-input" maxlength="120" value="' + escapeHtml(values.title) + '" /></label></div>' : '';
+    const titleField = type === 'generic' ? '<div class="field"><label for="editor-title-input">标题（可选）</label><input id="editor-title-input" maxlength="120" value="' + escapeHtml(values.title) + '" /></div>' : '';
     const contentLabel = isSkill ? 'SKILL.md' : isCommand ? 'Command' : '内容';
     const contentPlaceholder = isCommand ? '例如 git pull、edge://restart' : '';
-    const management = existing?.type === 'aigc' ? `<div class="secondary-management">
-        <button class="button button-ghost button-small" type="button" data-action="move-asset" data-id="${existing.id}" data-target="${existing.privacy === 'private' ? 'normal' : 'private'}">${existing.privacy === 'private' ? '移出私密库' : '移入私密库'}</button>
-        <button class="button button-danger button-small" type="button" data-action="delete-asset" data-id="${existing.id}">永久删除</button>
-      </div>` : existing ? `<div class="secondary-management">${existing.privacy === 'normal' ? `<button class="button button-ghost button-small pin-button ${existing.pinned ? 'is-pinned' : ''}" type="button" data-action="toggle-pin" data-id="${existing.id}">${existing.pinned ? '已置顶' : '置顶'}</button>` : ''}<button class="button button-danger button-small" type="button" data-action="delete-asset" data-id="${existing.id}">永久删除</button></div>` : '';
+    const templateToggle = ['generic', 'aigc', 'command'].includes(type)
+      ? `<label class="template-toggle"><input id="editor-template-enabled" type="checkbox" ${values.templateEnabled ? 'checked' : ''} /><span>占位符模式</span></label>`
+      : '';
+    const secondaryAction = existing?.type === 'aigc'
+      ? `<button class="button button-ghost button-small" type="button" data-action="move-asset" data-id="${existing.id}" data-target="${existing.privacy === 'private' ? 'normal' : 'private'}">${existing.privacy === 'private' ? '移出私密库' : '移入私密库'}</button>`
+      : existing && existing.privacy === 'normal'
+        ? `<button class="button button-ghost button-small pin-button ${existing.pinned ? 'is-pinned' : ''}" type="button" data-action="toggle-pin" data-id="${existing.id}">${existing.pinned ? '已置顶' : '置顶'}</button>`
+        : '';
+    const savedTime = existing ? `上次保存 ${new Date(existing.updatedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '';
+    const metaFooter = existing ? `<div class="editor-meta-footer">
+        <span class="status-line">${savedTime}</span>
+        <button class="button button-danger-ghost button-small" type="button" data-action="delete-asset" data-id="${existing.id}">永久删除</button>
+      </div>` : '';
     return `${readOnlyBanner}${heading}<form class="editor-form" id="editor-form">
       ${titleField}
       ${categories}
-      ${['generic', 'aigc', 'command'].includes(type) ? `<label class="template-toggle"><input id="editor-template-enabled" type="checkbox" ${values.templateEnabled ? 'checked' : ''} />启用占位符模式</label><p class="form-help" id="editor-template-summary" hidden></p>` : ''}
-      <div class="field"><label>${contentLabel}<textarea id="editor-content" class="${isSkill ? 'skill-editor' : isCommand ? 'command-editor' : ''}"${contentPlaceholder ? ` placeholder="${contentPlaceholder}"` : ''} ${isSkill ? '' : 'required'}>${escapeHtml(values.content)}</textarea></label></div>
+      <div class="field">
+        <div class="field-head"><label for="editor-content">${contentLabel}</label>${templateToggle}</div>
+        ${templateToggle ? '<p class="form-help" id="editor-template-summary" hidden></p>' : ''}
+        <textarea id="editor-content" class="${isSkill ? 'skill-editor' : isCommand ? 'command-editor' : ''}"${contentPlaceholder ? ` placeholder="${contentPlaceholder}"` : ''} ${isSkill ? '' : 'required'}>${escapeHtml(values.content)}</textarea>
+      </div>
       <p class="form-help editor-error" id="editor-error" role="alert" hidden></p>
       <p class="form-help" id="editor-progress" role="status" hidden></p>
       <div class="editor-footer">
         <button class="button button-ghost button-small copy-editor" type="button" data-action="copy-editor">${values.templateEnabled ? '试用模板' : '复制'}</button>
-        <span class="status-line">${existing ? `上次保存 ${new Date(existing.updatedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}</span>
-        <button class="button button-primary button-small" type="submit">保存</button>
+        ${secondaryAction}
+        <button class="button button-primary button-small editor-save-btn" type="submit">保存</button>
       </div>
-      ${management}
+      ${metaFooter}
       ${delivery}
     </form>`;
   }
