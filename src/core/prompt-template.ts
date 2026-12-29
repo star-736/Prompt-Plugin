@@ -4,7 +4,7 @@ export interface PromptTemplate { segments: PromptSegment[]; names: string[] }
 
 // Plain-text substitution only. Values are never interpreted as template syntax.
 export function promptTemplateEnabled(asset: Pick<AssetInput, 'type' | 'templateEnabled'>) {
-  return ['generic', 'aigc'].includes(asset?.type) && asset.templateEnabled === true;
+  return ['generic', 'aigc', 'command'].includes(asset?.type) && asset.templateEnabled === true;
 }
 
 export function parsePromptTemplate(content: string): PromptTemplate {

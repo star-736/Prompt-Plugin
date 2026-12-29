@@ -23,7 +23,8 @@ test('plain templates support Chinese names, spacing, repeat values and literal 
 test('mode is opt-in, saved templates retain compatibility and unsupported types remain plain', () => {
   let database = createEmptyDatabase();
   assert.equal(promptTemplateEnabled(null), false);
-  assert.equal(promptTemplateEnabled({ type: 'command', templateEnabled: true }), false);
+  assert.equal(promptTemplateEnabled({ type: 'skill', templateEnabled: true }), false);
+  assert.equal(promptTemplateEnabled({ type: 'command', templateEnabled: true }), true);
   database = saveAsset(database, { type: 'generic', content: '{{未闭合' }, { id: 'plain' }).database;
   assert.equal(database.assets[0].templateEnabled, undefined);
   assert.throws(() => saveAsset(database, { type: 'generic', content: '{{未闭合', templateEnabled: true }), /占位符/);
@@ -57,7 +58,7 @@ test('sync whitelists template mode while excluding filled values and rejecting 
   assert.doesNotMatch(JSON.stringify(records), /私密输入|templateValues|asset:private/);
   const document = { format: SYNC_FORMAT, version: 1, records };
   validateSyncDocument(document);
-  for (const patch of [{ templateEnabled: 'true' }, { content: '{{broken' }, { type: 'command' }]) {
+  for (const patch of [{ templateEnabled: 'true' }, { content: '{{broken' }, { type: 'skill' }]) {
     const invalid = structuredClone(document);
     Object.assign(invalid.records['asset:template'].value, patch);
     assert.throws(() => validateSyncDocument(invalid), /格式无效/);

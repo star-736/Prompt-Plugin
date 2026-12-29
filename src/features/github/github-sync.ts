@@ -68,7 +68,7 @@ export function validateSyncDocument(input: SyncDocument): SyncDocument {
       if (v.pinned !== undefined && typeof v.pinned !== 'boolean') invalid();
       if (v.templateEnabled !== undefined && typeof v.templateEnabled !== 'boolean') invalid();
       if (v.templateEnabled) {
-        if (!['generic', 'aigc'].includes(v.type)) invalid();
+        if (!['generic', 'aigc', 'command'].includes(v.type)) invalid();
         try { parsePromptTemplate(v.content); } catch { invalid(); }
       }
       if (v.type === 'skill') { try { parseSkillMetadata(v.content); } catch { invalid(); } }

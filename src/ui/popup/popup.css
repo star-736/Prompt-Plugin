@@ -397,19 +397,47 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   overflow: hidden;
   white-space: pre-wrap;
 }
+.command-line {
+  align-items: baseline;
+  display: flex;
+  gap: 7px;
+  min-width: 0;
+}
+.command-prompt {
+  color: var(--muted);
+  flex: none;
+  font-family: var(--skill-mono-font);
+  font-size: 13px;
+  font-weight: 700;
+  opacity: .55;
+  transition: color .16s var(--ease), opacity .16s var(--ease);
+  width: 9px;
+}
+.asset-row:hover .command-prompt,
+.asset-row.is-selected .command-prompt { color: var(--cmd); opacity: 1; }
+.command-line + .asset-meta { padding-left: 16px; }
 .asset-command-content {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   color: var(--fg);
   display: -webkit-box;
+  flex: 1;
   font-family: var(--skill-mono-font);
   font-feature-settings: "liga" 0;
   font-size: 13.5px;
   font-weight: 500;
   line-height: 1.55;
+  min-width: 0;
   overflow: hidden;
   white-space: pre-wrap;
   word-break: break-all;
+}
+.command-var {
+  background: var(--accent-soft);
+  border-radius: 4px;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 0 4px;
 }
 
 /* Hover-reveal action buttons to eliminate visual noise at rest */

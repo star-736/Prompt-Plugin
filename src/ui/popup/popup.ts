@@ -499,6 +499,14 @@ function visibleLibraryAssets() {
   return assetsFor(state.database, { type: state.activeTab, privacy: activePrivacy(), query: state.search, categoryId: state.categoryId, sortBy: sortByFor(state.database, state.activeTab) });
 }
 
+function renderCommandBody(asset) {
+  const escaped = escapeHtml(asset.content);
+  const body = promptTemplateEnabled(asset)
+    ? escaped.replace(/\{\{([^{}\r\n]+?)\}\}/g, '<mark class="command-var">{{$1}}</mark>')
+    : escaped;
+  return `<span class="command-line"><span class="command-prompt" aria-hidden="true">&gt;</span><span class="asset-command-content">${body}</span></span>`;
+}
+
 function renderAssetList() {
   const assets = visibleLibraryAssets();
   if (state.selectedIndex >= assets.length) state.selectedIndex = assets.length ? assets.length - 1 : -1;
@@ -513,7 +521,7 @@ function renderAssetList() {
   };
   return `<ul class="asset-list">${assets.map((asset, index) => `<li class="asset-row${state.selectedIndex >= 0 && index === state.selectedIndex ? ' is-selected' : ''}">
     <button class="asset-open" type="button" data-action="open-asset" data-id="${asset.id}">
-      ${asset.type === 'aigc' ? `<span class="asset-aigc-content">${escapeHtml(asset.content)}</span>` : asset.type === 'command' ? `<span class="asset-command-content">${escapeHtml(asset.content)}</span>${metaFor(asset)}` : `<span class="asset-title">${escapeHtml(displayTitle(asset))}</span><span class="asset-preview">${escapeHtml(previewFor(asset))}</span>${asset.privacy === 'normal' ? metaFor(asset) : ''}`}
+      ${asset.type === 'aigc' ? `<span class="asset-aigc-content">${escapeHtml(asset.content)}</span>` : asset.type === 'command' ? `${renderCommandBody(asset)}${metaFor(asset)}` : `<span class="asset-title">${escapeHtml(displayTitle(asset))}</span><span class="asset-preview">${escapeHtml(previewFor(asset))}</span>${asset.privacy === 'normal' ? metaFor(asset) : ''}`}
     </button>
     <div class="asset-actions">${pinBtn(asset)}<button class="button button-ghost button-small copy-button" type="button" data-action="copy-asset" data-id="${asset.id}">${promptTemplateEnabled(asset) ? '使用' : '复制'}</button><button class="button button-ghost button-small" type="button" data-action="delete-asset" data-id="${asset.id}">删除</button></div>
   </li>`).join('')}</ul>${githubCollect ? `<div class="library-secondary-action">${githubCollect}</div>` : ''}`;

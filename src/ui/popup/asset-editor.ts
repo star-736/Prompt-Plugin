@@ -227,7 +227,7 @@ export function createAssetEditor({ getDatabase, commit, onChange, onExit, showC
     return `${readOnlyBanner}${heading}<form class="editor-form" id="editor-form">
       ${titleField}
       ${categories}
-      ${['generic', 'aigc'].includes(type) ? `<label class="template-toggle"><input id="editor-template-enabled" type="checkbox" ${values.templateEnabled ? 'checked' : ''} />启用占位符模式</label><p class="form-help" id="editor-template-summary" hidden></p>` : ''}
+      ${['generic', 'aigc', 'command'].includes(type) ? `<label class="template-toggle"><input id="editor-template-enabled" type="checkbox" ${values.templateEnabled ? 'checked' : ''} />启用占位符模式</label><p class="form-help" id="editor-template-summary" hidden></p>` : ''}
       <div class="field"><label>${contentLabel}<textarea id="editor-content" class="${isSkill ? 'skill-editor' : isCommand ? 'command-editor' : ''}"${contentPlaceholder ? ` placeholder="${contentPlaceholder}"` : ''} ${isSkill ? '' : 'required'}>${escapeHtml(values.content)}</textarea></label></div>
       <p class="form-help editor-error" id="editor-error" role="alert" hidden></p>
       <p class="form-help" id="editor-progress" role="status" hidden></p>
