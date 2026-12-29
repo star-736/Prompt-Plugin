@@ -1,12 +1,12 @@
-# FutureContext 开发指南
+# Cue 开发指南
 
 ## 项目与资料
 
-FutureContext 是本地优先的 Chrome / Edge Manifest V3 扩展，管理提示词、Skill、私密 AIGC 和终端指令。使用 TypeScript、原生 ES Modules、HTML、CSS，以 `tsc` 编译到 `dist/`，不使用应用框架或打包器。
+Cue（原名 FutureContext，内部存储键与同步协议保持向后兼容）是本地优先的 Chrome / Edge Manifest V3 扩展，管理 `General Prompt`、`Skill`、私密 `AIGC Prompt` 和 `Command`。使用 TypeScript、原生 ES Modules、HTML、CSS，以 `tsc` 编译到 `dist/`，不使用应用框架或打包器。
 
 - 先阅读 [README.md](README.md) 和 [docs/CONTEXT.md](docs/CONTEXT.md)，再按任务追踪实际源码、测试与调用者。
 - 文档入口见 [docs/README.md](docs/README.md)；当前产品规格为 [docs/specs/SPEC.md](docs/specs/SPEC.md)，同步技术细节见 `docs/specs/SPEC_GITHUB_SYNC.md`，关键设计决策位于 `docs/adr/`。阶段背景合并在 `docs/specs/HISTORY.md`；遇到历史描述与当前行为不一致，应验证代码并说明差异。
-- 扩展从仓库根目录的 `manifest.json` 加载。首次加载前运行 `npm run build`；Service Worker、页面模块与动态内容脚本均指向 `dist/` 中的 JavaScript，HTML / CSS 保留在 `src/`。源码导入继续使用 `.js` 后缀，TypeScript 在编译时解析对应 `.ts`。`vendor/` 保存运行时使用的 Markdown 依赖及许可证；升级依赖时同时检查随扩展分发的文件，不引入运行时 CDN。
+- 扩展从仓库根目录的 `manifest.json` 加载。首次加载前运行 `npm run build`；Service Worker、页面模块与动态内容脚本均指向 `dist/` 中的 JavaScript，HTML / CSS 保留在 `src/`。源码导入继续使用 `.js` 后缀，TypeScript 在编译时解析对应 `.ts`。`vendor/` 保存运行时使用的 Markdown 依赖、Geist 字体及许可证；升级依赖时同时检查随扩展分发的文件，不引入运行时 CDN。
 
 ## 模块边界
 
@@ -14,11 +14,12 @@ FutureContext 是本地优先的 Chrome / Edge Manifest V3 扩展，管理提示
 | --- | --- |
 | `src/core/` | 数据模型、资料库规则、加密，以及兼容的 `store.ts` 公共入口 |
 | `src/platform/` | Chrome storage、IndexedDB 和扩展资源路径 |
-| `src/features/` | AI 整理、GitHub 收集与同步、Skill 文件包和 Agent 投递 |
+| `src/features/` | AI 整理、GitHub 收集、跨设备同步（Cloudflare Worker / GitHub）、Skill 文件包和 Agent 投递 |
 | `src/background/` | Service Worker 入口、消息分发和后台任务协调 |
-| `src/content/` | 授权站点上的输入定位与取用面板 |
+| `src/content/` | 页面悬浮抽屉宿主（`drawer-host.ts`）以及授权站点上的输入定位与取用面板 |
 | `src/ui/` | 页面入口、渲染、编辑器和阅读器生命周期 |
-| `test/`、`scripts/` | 回归测试与静态检查 |
+| `sync-worker/` | 可选的自建 Cloudflare Worker + KV 同步服务 |
+| `test/`、`scripts/` | 回归测试、静态检查与本地稳定目录同步脚本 |
 
 - 保持模型和资料库规则可独立测试；浏览器 API 与 DOM 副作用放在相应平台、服务或页面模块。
 - 共享服务导入时不得自动绑定页面事件或初始化页面。入口负责装配，功能模块通过明确的参数和回调协作，避免循环依赖。
@@ -39,7 +40,7 @@ FutureContext 是本地优先的 Chrome / Edge Manifest V3 扩展，管理提示
 ## 隐私与权限边界
 
 - AI 整理仅处理已保存、符合规则的普通提示词和 Skill；不发送私密资产、草稿、AIGC 或终端指令，保留人工修改的优先级。
-- GitHub 私有库同步使用独立 Token 和固定白名单，不复用完整备份。排除私密内容、草稿、密钥、Token、使用记录和设备目录授权；保留撤回语义。参见 [同步设计](docs/adr/0012-private-github-library-sync.md)。
+- 跨设备同步（GitHub 私有库或自建 Cloudflare Worker + KV）使用独立 Token 和固定白名单，不复用完整备份。排除私密内容、草稿、密钥、Token、使用记录和设备目录授权；保留撤回语义。参见 [同步设计](docs/adr/0012-private-github-library-sync.md)。
 - 密钥不写进源码、日志、测试夹具或 issue。私密解锁与 Provider 会话的生命周期不能被扩大为永久明文保存。
 - 站点注入依赖用户明确启用和授权；取用只按用户操作插入内容，不自动发送。关闭功能或撤销授权后处理已注册脚本和现有页面状态。
 - Skill 内脚本作为资料保存，不执行。Markdown 渲染保持消毒与资源访问限制。
