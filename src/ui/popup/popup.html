@@ -9,10 +9,13 @@
   <body>
     <main class="app-shell" aria-label="Cue">
       <header class="app-header">
-        <button class="brand" type="button" data-action="home" aria-label="返回资料库">
-          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="5" width="15" height="15" rx="3.5" fill="currentColor" opacity="0.32" stroke="none"/><rect x="6" y="10" width="15" height="15" rx="3.5" fill="currentColor" stroke="none"/><path d="M10 15.5h7M10 19.5h4.5" stroke="var(--bg)" stroke-width="2" stroke-linecap="round"/></svg>
-          <span>Cue</span>
-        </button>
+        <div class="brand-group">
+          <button class="brand" type="button" data-action="home" aria-label="返回资料库">
+            <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="5" width="15" height="15" rx="3.5" fill="currentColor" opacity="0.32" stroke="none"/><rect x="6" y="10" width="15" height="15" rx="3.5" fill="currentColor" stroke="none"/><path d="M10 15.5h7M10 19.5h4.5" stroke="var(--bg)" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>Cue</span>
+          </button>
+          <button class="sync-dot" id="sync-dot" type="button" data-action="sync-dot" hidden aria-label="同步状态"></button>
+        </div>
         <div class="header-actions">
         <button class="icon-button" type="button" data-action="open-tab" aria-label="在新标签页中打开" title="在新标签页中打开">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>

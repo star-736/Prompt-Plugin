@@ -780,7 +780,29 @@ function renderSites() {
 
 let renderedView = null;
 
+function updateSyncDot() {
+  const dot = document.querySelector<HTMLButtonElement>('#sync-dot');
+  if (!dot) return;
+  if (!state.librarySync?.enabled) { dot.hidden = true; return; }
+  dot.hidden = false;
+  const syncState = state.librarySyncBusy ? 'syncing' : (state.librarySync?.status?.state ?? 'idle');
+  dot.classList.toggle('is-syncing', syncState === 'syncing');
+  dot.classList.toggle('is-error', syncState === 'error');
+  dot.classList.toggle('is-ok', syncState === 'success');
+  const timeText = state.librarySync?.status?.lastSyncedAt ? ` · ${new Date(state.librarySync.status.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+  const tip = syncState === 'syncing'
+    ? '正在同步…'
+    : syncState === 'error'
+      ? `${state.librarySync?.status?.message || '同步失败'}（点击查看设置）`
+      : syncState === 'success'
+        ? `已同步${timeText}（点击立即同步）`
+        : `${state.librarySync?.status?.message || '等待同步'}（点击立即同步）`;
+  dot.title = tip;
+  dot.setAttribute('aria-label', tip);
+}
+
 function render() {
+  updateSyncDot();
   if (!state.database) return;
   const navigationScroll = document.querySelector<HTMLElement>('.skill-navigation')?.scrollTop ?? 0;
   const viewChanged = state.view !== renderedView;
@@ -891,9 +913,28 @@ function showConfirm({ title, description, actionLabel, danger = false, onConfir
   confirmDialog.showModal();
 }
 
-async function copyText(text, { recordId = null } = {}) {
+function flashCopiedButton(button: HTMLElement | null) {
+  if (!button) return;
+  const original = button.dataset.originalHtml ?? button.innerHTML;
+  button.dataset.originalHtml = original;
+  button.classList.add('is-copied');
+  button.closest('.asset-row')?.classList.add('is-copied-row');
+  button.innerHTML = '<span class="copied-check" aria-hidden="true">✓</span>已复制';
+  const prevTimer = Number(button.dataset.copiedTimer || 0);
+  if (prevTimer) clearTimeout(prevTimer);
+  const timer = window.setTimeout(() => {
+    button.classList.remove('is-copied');
+    button.closest('.asset-row')?.classList.remove('is-copied-row');
+    if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
+    delete button.dataset.copiedTimer;
+  }, 1100);
+  button.dataset.copiedTimer = String(timer);
+}
+
+async function copyText(text, { recordId = null, feedbackEl = null }: { recordId?: string | null; feedbackEl?: HTMLElement | null } = {}) {
   try {
     await navigator.clipboard.writeText(text);
+    flashCopiedButton(feedbackEl);
     showToast('已复制到剪贴板');
     if (recordId && !state.readOnly) await commit((db) => recordAssetUse(db, recordId));
   } catch {
@@ -1237,10 +1278,19 @@ async function handleClick(event: MouseEvent) {
   if (action === 'editor-back') return editor.requestReturn();
   if (action === 'new-asset') return openEditor();
   if (action === 'open-asset') return openAsset(assetById(button.dataset.id));
+  if (action === 'sync-dot') {
+    if (state.librarySync?.status?.state === 'error') { state.view = 'settings'; return render(); }
+    if (state.librarySyncBusy) return;
+    state.librarySyncBusy = true; updateSyncDot();
+    try { state.librarySync = await sendBackground({ type: 'library-sync-now' }); showToast(state.librarySync.status.message); }
+    catch (error) { showToast(error.message); try { state.librarySync = await sendBackground({ type: 'library-sync-settings' }); } catch { /* Existing status remains. */ } }
+    finally { state.librarySyncBusy = false; updateSyncDot(); }
+    return;
+  }
   if (action === 'copy-asset') {
     const asset = assetById(button.dataset.id);
     if (promptTemplateEnabled(asset)) return openPromptUse(asset);
-    return copyText(formatSkillInsert(asset?.content ?? '', asset?.type), { recordId: button.dataset.id });
+    return copyText(formatSkillInsert(asset?.content ?? '', asset?.type), { recordId: button.dataset.id, feedbackEl: button });
   }
   if (action === 'copy-editor') {
     const values = editor.values();
@@ -1508,7 +1558,7 @@ async function initialize() {
       state.tabOrigin = originOfUrl(tab?.url ?? '');
     } catch { /* 无 tabs 权限时跳过。 */ }
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local' && changes['futurecontext.github-sync-status']) { state.librarySync = { ...state.librarySync, status: changes['futurecontext.github-sync-status'].newValue as SyncStatus }; if (state.view === 'settings' && !document.querySelector<HTMLFormElement>('#library-sync-form')?.contains(document.activeElement)) render(); }
+      if (area === 'local' && changes['futurecontext.github-sync-status']) { state.librarySync = { ...state.librarySync, status: changes['futurecontext.github-sync-status'].newValue as SyncStatus }; updateSyncDot(); if (state.view === 'settings' && !document.querySelector<HTMLFormElement>('#library-sync-form')?.contains(document.activeElement)) render(); }
       if (area !== 'local' || !changes[APP_STORAGE_KEY]) return;
       const next = normalizeDatabase(changes[APP_STORAGE_KEY].newValue);
       if ((next.revision ?? 0) === (state.database?.revision ?? 0)) return;
