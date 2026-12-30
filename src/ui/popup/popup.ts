@@ -451,8 +451,8 @@ async function disableSiteOrigin(origin) {
   showToast('已停用就地取用');
 }
 
-function pageHeading(title, backAction = 'library') {
-  return `<div class="page-heading"><button class="back-button" type="button" data-action="${backAction}">${backIcon()}返回</button><h1>${escapeHtml(title)}</h1><span aria-hidden="true"></span></div>`;
+function pageHeading(title, backAction = 'library', trailing = '<span aria-hidden="true"></span>') {
+  return `<div class="page-heading"><button class="back-button" type="button" data-action="${backAction}">${backIcon()}返回</button><h1>${escapeHtml(title)}</h1>${trailing}</div>`;
 }
 
 function renderTabs() {
@@ -826,7 +826,10 @@ function render() {
   const viewChanged = state.view !== renderedView;
   renderedView = state.view;
   if (state.view !== 'prompt-use') promptUse.clear();
-  if (state.view === 'prompt-use') app.innerHTML = `${renderReadOnlyBanner()}${pageHeading(`使用 ${labels[promptUse.current.asset.type]}`, 'prompt-back')}${promptUse.render()}`;
+  if (state.view === 'prompt-use') {
+    const editAction = `<button class="page-heading-action" type="button" data-action="prompt-edit">${promptUse.current.fromEditor ? '继续编辑' : '编辑'}</button>`;
+    app.innerHTML = `${renderReadOnlyBanner()}${pageHeading(`使用 ${labels[promptUse.current.asset.type]}`, 'prompt-back', editAction)}${promptUse.render()}`;
+  }
   else if (state.view === 'editor') app.innerHTML = renderEditor();
   else if (state.view === 'categories') app.innerHTML = renderReadOnlyBanner() + renderCategories();
   else if (state.view === 'settings') app.innerHTML = renderSettings();
@@ -845,7 +848,10 @@ function render() {
     if (state.librarySyncBusy) document.querySelectorAll<HTMLInputElement | HTMLButtonElement>('#library-sync-form input, #library-sync-form button').forEach((control) => { control.disabled = true; });
   }
   if (state.view === 'editor') editor.feedback();
-  if (state.view === 'prompt-use') promptUse.feedback();
+  if (state.view === 'prompt-use') {
+    promptUse.feedback();
+    if (viewChanged) document.querySelector<HTMLTextAreaElement>('#prompt-use-form [data-variable="0"]')?.focus();
+  }
   for (const menu of document.querySelectorAll<HTMLElement>('.category-menu:not([hidden])')) {
     const picker = menu.parentElement;
     const rect = picker?.getBoundingClientRect();
@@ -1643,6 +1649,11 @@ async function initialize() {
 document.addEventListener('click', (event) => { void handleClick(event); });
 app.addEventListener('keydown', (event) => {
   const targetElement = event.target as HTMLElement;
+  if (state.view === 'prompt-use' && event.key === 'Enter' && (event.ctrlKey || event.metaKey) && targetElement.closest('#prompt-use-form')) {
+    event.preventDefault();
+    void promptUse.copy();
+    return;
+  }
   if (targetElement.id !== 'search' || state.view !== 'library' || state.categoryMenuOpen || state.sortMenuOpen) return;
   const assets = visibleLibraryAssets();
   if (!assets.length) return;

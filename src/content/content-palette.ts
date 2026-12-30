@@ -69,8 +69,8 @@
     (document.body || document.documentElement).appendChild(host);
     shadow = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
-    style.textContent = `.fc-palette{pointer-events:auto;background:#fff;border:1px solid #dfe5ed;border-radius:10px;box-shadow:0 12px 30px #26384a18;font-family:Inter,"Microsoft YaHei UI",system-ui,sans-serif;overflow:hidden;position:fixed}.fc-search{width:100%;border:0;border-bottom:1px solid #edf0f4;box-sizing:border-box;font-size:13px;outline:0;padding:10px 12px}.fc-list{max-height:320px;overflow:auto;padding:4px}.fc-item{align-items:flex-start;background:transparent;border:0;border-radius:6px;color:#273141;cursor:pointer;display:grid;gap:2px;padding:8px 10px;text-align:left;width:100%}.fc-item.is-active{background:#edf3fa;color:#41668f}.fc-type{color:#8b96a5;font-size:11px}.fc-title{font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fc-preview{color:#8994a2;font-size:11px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fc-pin{color:#5c7fa9;font-size:10px;font-weight:500;margin-left:6px}.fc-item-wrap{position:relative}.fc-empty{color:#8b96a5;font-size:12px;line-height:1.5;padding:14px 12px}.fc-empty-hint{color:#9aa4b2;font-size:11px;margin-top:4px}`;
-    style.textContent += `.fc-template-form{color:#273141;font-size:13px;padding:12px}.fc-template-toolbar,.fc-template-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}.fc-template-toolbar{margin-bottom:10px}.fc-template-document{white-space:pre-wrap;overflow-wrap:anywhere;line-height:2.3;max-height:260px;overflow:auto;padding:8px 0}.fc-template-document[hidden]{display:none}.fc-variable{vertical-align:middle;box-sizing:border-box;width:18ch;max-width:100%;min-height:32px;margin:3px;padding:5px 7px;border:1px solid #bdcde0;border-radius:5px;background:#f4f7fb;color:#273141;font:inherit;line-height:1.5;resize:vertical}.fc-variable:focus{outline:2px solid #92b2d8}.fc-template-result{font:inherit;white-space:pre-wrap;margin:0}.fc-template-button{border:1px solid #dfe5ed;border-radius:5px;background:#fff;color:#41668f;font:inherit;padding:6px 9px;cursor:pointer}.fc-template-button[aria-pressed=true],.fc-template-submit{background:#edf3fa}.fc-template-button:disabled{opacity:.6;cursor:default}.fc-template-progress,.fc-template-hint{color:#8994a2;font-size:11px}.fc-template-error{color:#a23b3b;font-size:12px}`;
+    style.textContent = `.fc-palette{pointer-events:auto;background:#fff;border:1px solid #e4e4e7;border-radius:12px;box-shadow:0 12px 30px rgba(9,9,11,.1),0 2px 6px rgba(9,9,11,.05);font-family:Inter,"Microsoft YaHei UI",system-ui,sans-serif;overflow:hidden;position:fixed}.fc-search{width:100%;border:0;border-bottom:1px solid #f1f1f3;box-sizing:border-box;color:#09090b;font-size:13px;outline:0;padding:10px 12px}.fc-list{max-height:320px;overflow:auto;padding:4px}.fc-item{align-items:flex-start;background:transparent;border:0;border-radius:8px;color:#09090b;cursor:pointer;display:grid;gap:2px;padding:8px 10px;text-align:left;width:100%}.fc-item.is-active{background:#f4f4f5;color:#09090b}.fc-type{color:#71717a;font-size:11px}.fc-title{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fc-preview{color:#71717a;font-size:11px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fc-pin{color:#3f3f46;font-size:10px;font-weight:500;margin-left:6px}.fc-item-wrap{position:relative}.fc-empty{color:#71717a;font-size:12px;line-height:1.5;padding:14px 12px}.fc-empty-hint{color:#a1a1aa;font-size:11px;margin-top:4px}`;
+    style.textContent += `.fc-template-form{color:#09090b;display:grid;gap:10px;font-size:13px;padding:12px}.fc-template-toolbar,.fc-template-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}.fc-template-result{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.6;max-height:140px;overflow:auto;margin:0;padding:10px 12px;border:1px solid #e4e4e7;border-radius:10px;background:#fafafa}.fc-slot{background:#f4f4f5;box-shadow:inset 0 0 0 1px #e4e4e7;color:#71717a;border-radius:5px;padding:0 5px}.fc-slot[data-filled=false]{white-space:nowrap}.fc-slot[data-filled=true]{background:transparent;box-shadow:none;color:#09090b;font-weight:500;padding:0}.fc-template-fields{display:grid;gap:8px;max-height:180px;overflow:auto}.fc-template-field{display:grid;gap:4px}.fc-template-head{display:flex;align-items:center;justify-content:space-between;gap:6px}.fc-template-label{color:#71717a;font-size:11.5px;font-weight:500}.fc-template-count{color:#71717a;font-size:11px;opacity:.75}.fc-variable{box-sizing:border-box;width:100%;field-sizing:content;min-height:34px;max-height:110px;padding:6px 10px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#09090b;font:inherit;line-height:1.45;resize:none}.fc-variable:focus{border-color:#09090b;box-shadow:0 0 0 3px #f4f4f5;outline:none}.fc-template-button{border:1px solid #e4e4e7;border-radius:999px;background:#fff;color:#3f3f46;font:inherit;font-size:12px;font-weight:600;padding:5px 11px;cursor:pointer}.fc-template-submit{background:#09090b;border-color:#09090b;color:#fff}.fc-template-button:disabled{opacity:.5;cursor:default}.fc-template-progress{color:#71717a;font-size:11px;font-weight:500}.fc-template-progress[data-complete=true]{color:#059669}.fc-template-hint{color:#71717a;font-size:11px;margin:0}.fc-template-error{color:#e11d48;font-size:12px;margin:0}`;
     shadow.appendChild(style);
     panel = document.createElement('div');
     panel.className = 'fc-palette';
@@ -86,7 +86,7 @@
     (document.body || document.documentElement).appendChild(toastHost);
     toastShadow = toastHost.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
-    style.textContent = '.fc-toast{background:#2d4056;border-radius:8px;color:#fff;font-family:Inter,"Microsoft YaHei UI",system-ui,sans-serif;font-size:12px;opacity:0;padding:8px 12px;transition:opacity .12s}.fc-toast.show{opacity:1}';
+    style.textContent = '.fc-toast{background:#09090b;border-radius:999px;color:#fff;font-family:Inter,"Microsoft YaHei UI",system-ui,sans-serif;font-size:12px;font-weight:600;opacity:0;padding:8px 14px;transition:opacity .12s}.fc-toast.show{opacity:1}';
     toastShadow.appendChild(style);
   }
 
@@ -566,11 +566,10 @@
     queryInput = null;
     const form = el('form', 'fc-template-form');
     const toolbar = el('div', 'fc-template-toolbar');
-    const tabs = el('div');
-    const documentBody = el('div', 'fc-template-document');
-    const result = el('pre', 'fc-template-document fc-template-result');
-    result.hidden = true;
+    const result = el('pre', 'fc-template-result');
+    const fieldsWrap = el('div', 'fc-template-fields');
     const fields = [];
+    const slots = [];
     const values = Object.create(null);
     session.values = values;
     const error = el('p', 'fc-template-error');
@@ -578,42 +577,50 @@
     error.hidden = true;
     const progress = el('span', 'fc-template-progress');
     const button = (text) => { const node = el('button', 'fc-template-button', text); node.type = 'button'; return node; };
-    const fillTab = button('填写');
-    const resultTab = button('渲染结果');
-    const preview = () => {
-      result.textContent = session.template.segments.map((segment) => segment.name === undefined ? segment.text : values[segment.name]?.trim() ? values[segment.name] : segment.raw).join('');
-      progress.textContent = `已填写 ${session.template.names.filter((name) => values[name]?.trim()).length}/${session.template.names.length}`;
-    };
-    const switchView = (showResult) => {
-      documentBody.hidden = showResult;
-      result.hidden = !showResult;
-      fillTab.setAttribute('aria-pressed', String(!showResult));
-      resultTab.setAttribute('aria-pressed', String(showResult));
-    };
-    fillTab.addEventListener('click', (e) => { if (e.isTrusted) switchView(false); });
-    resultTab.addEventListener('click', (e) => { if (e.isTrusted) switchView(true); });
-    const seen = new Set();
+    const counts = new Map();
     session.template.segments.forEach((segment) => {
-      if (segment.name === undefined) { documentBody.appendChild(document.createTextNode(segment.text)); return; }
+      if (segment.name === undefined) { result.appendChild(document.createTextNode(segment.text)); return; }
+      counts.set(segment.name, (counts.get(segment.name) ?? 0) + 1);
+      const slot = el('mark', 'fc-slot', segment.raw);
+      slot.dataset.filled = 'false';
+      slots.push({ name: segment.name, raw: segment.raw, node: slot });
+      result.appendChild(slot);
+    });
+    const preview = () => {
+      slots.forEach((slot) => {
+        const value = values[slot.name];
+        const filled = Boolean(value?.trim());
+        slot.node.textContent = filled ? value : slot.raw;
+        slot.node.dataset.filled = String(filled);
+      });
+      const filledCount = session.template.names.filter((name) => values[name]?.trim()).length;
+      progress.textContent = `已填写 ${filledCount}/${session.template.names.length}`;
+      progress.dataset.complete = String(session.template.names.length > 0 && filledCount === session.template.names.length);
+    };
+    session.template.names.forEach((name) => {
+      const wrap = el('label', 'fc-template-field');
+      const head = el('span', 'fc-template-head');
+      head.appendChild(el('span', 'fc-template-label', name));
+      const count = counts.get(name) ?? 1;
+      if (count > 1) head.appendChild(el('span', 'fc-template-count', `×${count}`));
+      wrap.appendChild(head);
       const field = el('textarea', 'fc-variable');
       field.rows = 1;
-      field.placeholder = segment.name;
-      field.setAttribute('aria-label', segment.name);
-      if (seen.has(segment.name)) field.tabIndex = -1;
-      seen.add(segment.name);
-      fields.push({ name: segment.name, field });
+      field.placeholder = `输入 ${name}`;
+      field.setAttribute('aria-label', name);
+      fields.push({ name, field });
       field.addEventListener('input', (e) => {
         if (!e.isTrusted || templateSession !== session) return;
-        values[segment.name] = field.value;
-        fields.filter((item) => item.name === segment.name).forEach((item) => {
-          if (item.field !== field) item.field.value = field.value;
-          item.field.style.height = 'auto';
-          item.field.style.height = `${Math.max(32, item.field.scrollHeight)}px`;
-        });
+        values[name] = field.value;
+        if (typeof CSS === 'undefined' || !CSS.supports?.('field-sizing', 'content')) {
+          field.style.height = 'auto';
+          field.style.height = `${Math.max(34, Math.min(110, field.scrollHeight))}px`;
+        }
         error.hidden = true;
         preview();
       });
-      documentBody.appendChild(field);
+      wrap.appendChild(field);
+      fieldsWrap.appendChild(wrap);
     });
     const actions = el('div', 'fc-template-actions');
     const cancel = button('取消');
@@ -625,20 +632,17 @@
     session.validate = () => {
       const missing = session.template.names.find((name) => !values[name]?.trim());
       if (!missing) return true;
-      switchView(false);
       error.textContent = `请填写：${missing}`;
       error.hidden = false;
       fields.find((item) => item.name === missing).field.focus();
       return false;
     };
     session.form = form;
-    tabs.append(fillTab, resultTab);
-    toolbar.append(tabs, progress);
+    toolbar.append(el('strong', '', '使用 Prompt'), progress);
     actions.append(cancel, submit);
-    form.append(el('strong', '', '使用 Prompt'), toolbar, documentBody, result, error, el('p', 'fc-template-hint', '本次填写不修改收藏。Ctrl / ⌘ + Enter 插入，Esc 取消。'), actions);
+    form.append(toolbar, result, fieldsWrap, error, el('p', 'fc-template-hint', '本次填写不修改收藏。Ctrl / ⌘ + Enter 插入，Esc 取消。'), actions);
     panel.replaceChildren(form);
     preview();
-    switchView(false);
     positionPanel();
     (fields[0]?.field ?? submit).focus();
   }

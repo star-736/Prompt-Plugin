@@ -299,20 +299,19 @@ function fillWebTemplate(panel, index, value) {
   dispatchTrusted(input, new window.Event('input', { bubbles: true, composed: true }));
 }
 
-test('web template fills inline with repeated fields, previews text and confirms before replacing original selection', async () => {
+test('web template previews live with repeated slots, escapes HTML and confirms before replacing original selection', async () => {
   const calls = await templateTransport();
   const target = field(); target.value = '前 原文 后'; target.setSelectionRange(2, 4);
   const panel = await openTemplate();
   assert.equal(calls.some((call) => call.type === 'palette-insert'), false);
+  assert.equal(panel.querySelectorAll('.fc-variable').length, 2);
   dispatchTrusted(panel.querySelector('.fc-template-form'), new window.Event('submit', { bubbles: true, cancelable: true }));
   assert.match(panel.querySelector('.fc-template-error').textContent, /动物/);
   fillWebTemplate(panel, 0, '猫');
-  assert.equal(panel.querySelectorAll('.fc-variable')[2].value, '猫');
+  assert.equal(panel.querySelectorAll('.fc-slot')[2].textContent, '猫');
   fillWebTemplate(panel, 1, '<海边>\n黄昏');
-  dispatchTrusted(panel.querySelectorAll('.fc-template-toolbar button')[1], new window.MouseEvent('click', { bubbles: true }));
   assert.equal(panel.querySelector('.fc-template-result').textContent, '一只 猫，位于 <海边>\n黄昏。猫');
   assert.equal(panel.querySelector('.fc-template-result 海边'), null);
-  dispatchTrusted(panel.querySelectorAll('.fc-template-toolbar button')[0], new window.MouseEvent('click', { bubbles: true }));
   dispatchTrusted(panel.querySelector('.fc-template-form'), new window.Event('submit', { bubbles: true, cancelable: true }));
   await waitFor(() => target.value === '前 一只 猫，位于 <海边>\n黄昏。猫 后');
   assert.equal(calls.filter((call) => call.type === 'palette-insert').length, 1);

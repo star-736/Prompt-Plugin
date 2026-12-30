@@ -1278,17 +1278,17 @@ function submitTemplateUse() {
   document.querySelector('#prompt-use-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 }
 
-test('template use fills inline, mirrors repeated names, previews literal text and copies without modifying saved content', async () => {
+test('template use previews live, syncs repeated slots, escapes HTML and copies without modifying saved content', async () => {
   await seedTemplate();
   click('[data-action="copy-asset"][data-id="template-test"]');
   assert.ok(document.querySelector('#prompt-use-form'));
+  assert.equal(document.querySelectorAll('#prompt-use-form [data-variable]').length, 2);
+  assert.equal(document.querySelectorAll('#prompt-result [data-slot="0"]').length, 2);
   submitTemplateUse();
   await waitFor(() => document.querySelector('#prompt-use-error').textContent.includes('请填写'));
   fillTemplate(0, '猫');
-  assert.equal(document.querySelectorAll('[data-variable="0"]')[1].value, '猫');
+  assert.equal(document.querySelectorAll('#prompt-result [data-slot="0"]')[1].textContent, '猫');
   fillTemplate(1, '<script>海边</script>\n黄昏');
-  click('[data-action="prompt-result"]');
-  assert.equal(document.querySelector('#prompt-fill').hidden, true);
   assert.equal(document.querySelector('#prompt-result').textContent, '一只 猫，位于 <script>海边</script>\n黄昏。再次看到 猫。');
   assert.equal(document.querySelector('#prompt-result script'), null);
   submitTemplateUse();
@@ -1296,9 +1296,9 @@ test('template use fills inline, mirrors repeated names, previews literal text a
   assert.equal(await window.navigator.clipboard.readText(), document.querySelector('#prompt-result').textContent);
   assert.equal(stub.local['futurecontext.v1'].assets.find((asset) => asset.id === 'template-test').content.includes('{{场景}}'), true);
   assert.doesNotMatch(JSON.stringify(stub.local), /<script>海边/);
-  click('[data-action="prompt-fill"]');
   click('[data-action="prompt-clear"]');
   assert.equal(document.querySelector('[data-variable="0"]').value, '');
+  assert.equal(document.querySelector('#prompt-result').textContent, '一只 {{动物}}，位于 {{场景}}。再次看到 {{动物}}。');
   click('[data-action="prompt-back"]');
   click('[data-action="open-asset"][data-id="template-test"]');
   assert.equal(document.querySelector('[data-variable="0"]').value, '');

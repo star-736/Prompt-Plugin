@@ -32,8 +32,9 @@
   --danger-soft: #fff1f2;
   --shadow: 0 10px 30px rgba(9, 9, 11, 0.08), 0 2px 6px rgba(9, 9, 11, 0.04);
   --ease: cubic-bezier(.23, 1, .32, 1);
-  --skill-mono-font: "Geist Mono", "JetBrains Mono", "Cascadia Code", "SF Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-family: "Geist", "Inter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+  --sans-font: "Geist", "Inter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+  --skill-mono-font: "Geist Mono", "JetBrains Mono", "Cascadia Code", "SF Mono", ui-monospace, SFMono-Regular, Consolas, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", monospace;
+  font-family: var(--sans-font);
   background: var(--bg);
   color: var(--fg);
   font-synthesis: none;
@@ -376,8 +377,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   display: grid;
   gap: 10px;
   grid-template-columns: minmax(0, 1fr) auto;
-  min-height: 58px;
-  padding: 11px 16px;
+  min-height: 60px;
+  padding: 13px 16px;
   transition: background-color .16s var(--ease);
 }
 .asset-row:hover, .asset-row.is-selected { background: var(--hover); }
@@ -417,7 +418,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 .asset-row:hover .command-prompt,
 .asset-row.is-selected .command-prompt { color: var(--cmd); opacity: 1; }
-.command-line + .asset-meta { padding-left: 16px; }
+.command-line + .asset-meta { margin-top: 7px; padding-left: 16px; }
 .asset-command-content {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -426,20 +427,24 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   flex: 1;
   font-family: var(--skill-mono-font);
   font-feature-settings: "liga" 0;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 1.55;
+  line-height: 1.7;
   min-width: 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
-  word-break: break-all;
+  word-break: normal;
 }
 .command-var {
-  background: var(--accent-soft);
-  border-radius: 4px;
-  color: var(--accent);
-  font-weight: 600;
-  padding: 0 4px;
+  background: var(--field);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--fg-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 1px 5px;
+  white-space: nowrap;
 }
 
 /* Hover-reveal action buttons to eliminate visual noise at rest */
@@ -489,11 +494,28 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   font-weight: 500;
   gap: 4px;
   justify-self: start;
+  margin-left: -4px;
   padding: 5px 10px 5px 4px;
   transition: background-color .14s var(--ease), color .14s var(--ease);
 }
 .back-button:hover { background: var(--field); color: var(--fg); }
 .back-button svg { fill: none; height: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 16px; }
+.page-heading-action {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--muted);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 500;
+  justify-self: end;
+  margin-right: -10px;
+  padding: 5px 10px;
+  transition: background-color .14s var(--ease), color .14s var(--ease);
+  white-space: nowrap;
+}
+.page-heading-action:hover { background: var(--field); color: var(--fg); }
 
 .editor-form { display: grid; gap: 14px; min-width: 0; }
 .field { display: grid; gap: 6px; min-width: 0; }
@@ -545,7 +567,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   outline: none;
 }
 .field textarea { font-size: 13.5px; font-weight: 400; line-height: 1.65; min-height: 200px; resize: vertical; }
-html:not(.toolbar-popup) .field textarea { min-height: clamp(190px, 40vh, 560px); }
+html:not(.toolbar-popup) .field textarea:not(.prompt-field-input) { min-height: clamp(190px, 40vh, 560px); }
 html:not(.toolbar-popup) .field textarea.skill-editor { min-height: clamp(220px, 46vh, 680px); }
 .field textarea.skill-editor, .field textarea.command-editor, .package-file pre {
   color: var(--fg);
@@ -809,15 +831,76 @@ html:not(.toolbar-popup) .field textarea.skill-editor { min-height: clamp(220px,
 .skill-markdown hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
 
 /* Prompt Template Use */
-.template-toggle { align-items: center; color: var(--fg-secondary); display: flex; font-size: 13px; font-weight: 500; gap: 8px; }
-.prompt-mode-tabs, .prompt-use-toolbar { align-items: center; display: flex; gap: 10px; justify-content: space-between; margin-bottom: 14px; }
-.prompt-mode-tabs { border-bottom: 1px solid var(--line); justify-content: flex-start; padding-bottom: 10px; }
-.prompt-use-form { min-width: 0; }
-.prompt-use-toolbar .button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
-.prompt-document { background: var(--surface); border: 1px solid var(--edge); border-radius: 12px; font: inherit; line-height: 2.3; margin: 0; min-height: 150px; overflow-wrap: anywhere; padding: 16px; white-space: pre-wrap; }
-.prompt-document[hidden] { display: none; }
-.prompt-variable { background: var(--bg); border: 1px solid var(--edge); border-radius: 8px; color: var(--fg); display: inline-block; font: inherit; line-height: 1.5; margin: 3px 4px; max-width: 100%; min-height: 34px; padding: 5px 9px; resize: vertical; vertical-align: middle; width: 20ch; }
-.prompt-variable:focus { border-color: var(--accent); }
+.prompt-use-form { display: grid; gap: 14px; min-width: 0; }
+.prompt-preview-section { display: grid; gap: 6px; min-width: 0; }
+.prompt-preview-head { align-items: center; display: flex; gap: 8px; justify-content: space-between; }
+.prompt-preview-label { color: var(--muted); font-size: 12px; font-weight: 500; }
+.prompt-progress {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  transition: color .16s var(--ease);
+  white-space: nowrap;
+}
+.prompt-progress[data-complete="true"] { color: var(--cmd); }
+.prompt-preview {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.65;
+  margin: 0;
+  max-height: 200px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  white-space: pre-wrap;
+}
+.prompt-preview.is-command {
+  font-family: var(--skill-mono-font);
+  font-feature-settings: "liga" 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.prompt-slot {
+  background: var(--field);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--muted);
+  padding: 0 5px;
+  transition: background-color .14s var(--ease), box-shadow .14s var(--ease), color .14s var(--ease);
+}
+.prompt-slot[data-filled="false"] { white-space: nowrap; }
+.prompt-slot[data-filled="true"] {
+  background: transparent;
+  box-shadow: none;
+  color: var(--fg);
+  font-weight: 500;
+  padding: 0;
+}
+.prompt-fields { display: grid; gap: 10px; min-width: 0; }
+.prompt-field-count { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; opacity: .75; }
+.field textarea.prompt-field-input {
+  field-sizing: content;
+  line-height: 1.5;
+  max-height: 160px;
+  min-height: 40px;
+  padding: 9px 12px;
+  resize: none;
+}
+.field textarea.prompt-field-input.is-command {
+  font-family: var(--skill-mono-font);
+  font-feature-settings: "liga" 0;
+  font-size: 13px;
+}
+.field textarea.prompt-field-input::placeholder {
+  color: var(--muted);
+}
+.page-heading-action:disabled { opacity: .45; pointer-events: none; }
+.prompt-use-footer .prompt-copy-btn { margin-left: auto; }
 
 @media (max-width: 1099px) {
   .skill-workspace { gap: 16px; grid-template-columns: 200px minmax(0, 1fr); }
