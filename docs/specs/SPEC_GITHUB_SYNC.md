@@ -35,6 +35,14 @@
   - `PUT /sync`：提交 `{ document, expectedEtag }`，校验文档格式、15 MiB 体积上限与 `expectedEtag`（基于序列化内容的 SHA-256）；若远端已更新则返回 `409 Conflict` 及最新 `etag`，由客户端重新读取合并后重试。
 - **版本快照保护**：每次内容有实质变更写入 `library:current` 前，自动将上一版本保留到 `library:prev`，并按 UTC 日期写入 `library:daily:YYYY-MM-DD`（保留 30 天 TTL），便于误操作回溯。
 
+## 私密库端到端加密同步（可选，默认关闭）
+
+用户在同步设置中主动勾选「加密同步私密库」（`includePrivate`）后，可将私密 AIGC 资产通过端到端加密（E2EE）纳入跨设备同步：
+
+- **本地加密格式**：复用隐私锁密码经 PBKDF2-SHA-256（120,000 次迭代）派生 AES-256-GCM 密钥，将私密 AIGC 白名单记录加密为可选字段 `privateVault`（`{ algorithm, salt, iv, ciphertext }`）附着在同步文档中；云端（Cloudflare KV 或私有仓库）仅见密文，绝不明文保存私密内容、密码或草稿。
+- **会话解锁生命周期**：在 AIGC 私密库输入密码解锁（或新设备设置相同密码）时，后台将验证通过的密码暂存在仅可信上下文可访问的 `chrome.storage.session` 中，并立即触发同步；浏览器重启、重设密码或移除同步配置后自动清除。未解锁时普通库仍正常同步并保留远端密文不动，状态提示「私密库待解锁同步」。
+- **安全与多设备兼容**：未开启该选项的设备上传普通库变更时原样保留远端 `privateVault`，不会误删其他设备的加密私密库；密码不一致导致解密失败时直接报错终止，不覆盖远端或本地数据；私密库同样使用 `syncLedger.privateRecords` 做三方合并并保留冲突副本。
+
 ## 限制
 
 JSON 上限 15 MiB，含 Base64 文件与持久标记。读取大于 Contents 内联范围的文件改用 Git blob；超限保留本地并报告。`unlimitedStorage` 支持 IndexedDB 包、精确基线和本地资产存储。同步包采用新的不可变本地 ID，不覆盖原包，失败可能留下未引用包；删除标记不自动裁剪，以保护长期离线设备。恢复与清理规则见 [ADR 0013](../adr/0013-recover-unreferenced-skill-packages-under-the-database-lock.md)。

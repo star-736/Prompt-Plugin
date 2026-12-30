@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addStructureProposal, resolveStructureProposal, createEmptyDatabase, saveAsset, createCategory, applyDatabaseChange, loadDatabase, APP_STORAGE_KEY } from '../dist/core/store.js';
-import { libraryRecords, validateSyncDocument, mergeLibrary, applyLibrary, configureSync, removeSyncConfiguration, syncSettings, runLibrarySync, scheduleLibrarySync, relevantLibraryChange, SYNC_CONFIG_KEY, SYNC_STATUS_KEY, SYNC_FORMAT, SYNC_PATH } from '../dist/features/github/github-sync.js';
+import { addStructureProposal, resolveStructureProposal, createEmptyDatabase, saveAsset, createCategory, applyDatabaseChange, loadDatabase, setPrivacyPassword, removeAsset, APP_STORAGE_KEY } from '../dist/core/store.js';
+import { libraryRecords, privateLibraryRecords, validateSyncDocument, mergeLibrary, mergePrivateLibrary, applyLibrary, applyPrivateLibrary, configureSync, removeSyncConfiguration, syncSettings, runLibrarySync, scheduleLibrarySync, relevantLibraryChange, unlockPrivateSyncSession, clearPrivateSyncSession, encryptPrivateRecords, decryptPrivateRecords, SYNC_CONFIG_KEY, SYNC_STATUS_KEY, SYNC_FORMAT, SYNC_PATH } from '../dist/features/github/github-sync.js';
 import { deletePackage, getPackage, listPackageIds, putPackage } from '../dist/platform/package-store.js';
 import { recoverUnreferencedPackages } from '../dist/features/skills/package-lifecycle.js';
 import { createMemoryIndexedDB } from './helpers.mjs';
@@ -457,4 +457,115 @@ test('custom Cloudflare Worker endpoint supports initial upload, merge, conflict
     runLibrarySync({ storage: secondDevice, fetchImpl: async () => ({ ok: true, json: async () => ({ etag: 'bad etag!', document: remoteDoc }) }) }),
     /格式无效/
   );
+});
+
+test('end-to-end encrypted private library sync restores across devices, preserves vault when disabled/locked, and handles conflicts', async () => {
+  let remoteDoc = null;
+  let etag = null;
+  let puts = 0;
+  const fetchImpl = async (url, options = {}) => {
+    assert.equal(url, 'https://sync.example.workers.dev/sync');
+    if ((options.method ?? 'GET') === 'GET') {
+      if (!remoteDoc) return { ok: false, status: 404 };
+      return { ok: true, json: async () => ({ etag, document: structuredClone(remoteDoc) }) };
+    }
+    const body = JSON.parse(options.body);
+    assert.equal(body.expectedEtag, etag);
+    remoteDoc = structuredClone(body.document);
+    etag = `etag-${++puts}`;
+    return { ok: true, json: async () => ({ etag }) };
+  };
+
+  // Device A sets privacy password and saves a private AIGC prompt
+  let dbA = await setPrivacyPassword(createEmptyDatabase(), 'secret-pass');
+  dbA = saveAsset(dbA, { type: 'aigc', privacy: 'private', content: 'TOP_SECRET_AIGC_PROMPT' }, { id: 'priv1', now: 10 }).database;
+  const storageA = storageFor(dbA);
+  const sessionA = storageFor();
+  await configureSync({ repository: 'https://sync.example.workers.dev', token: 'worker-secret', enabled: true, includePrivate: true }, storageA);
+  await assert.rejects(unlockPrivateSyncSession('wrong-pass', { storage: storageA, session: sessionA }), /密码不正确/);
+  assert.deepEqual(await unlockPrivateSyncSession('secret-pass', { storage: storageA, session: sessionA }), { unlocked: true });
+
+  const resA = await runLibrarySync({ storage: storageA, session: sessionA, fetchImpl });
+  assert.equal(resA.status.state, 'success');
+  assert.equal(resA.includePrivate, true);
+  assert.equal(resA.privateUnlocked, true);
+  assert.ok(remoteDoc.privateVault);
+  assert.doesNotMatch(JSON.stringify(remoteDoc), /TOP_SECRET_AIGC_PROMPT/);
+
+  // No-op re-sync does not re-encrypt or PUT
+  const putsBeforeNoop = puts;
+  await runLibrarySync({ storage: storageA, session: sessionA, fetchImpl });
+  assert.equal(puts, putsBeforeNoop);
+
+  // Device B with includePrivate: true but locked session still syncs normal library & preserves remote vault
+  const storageB = storageFor(await setPrivacyPassword(createEmptyDatabase(), 'secret-pass'));
+  const sessionB = storageFor();
+  await configureSync({ repository: 'https://sync.example.workers.dev', token: 'worker-secret', enabled: true, includePrivate: true }, storageB);
+  const lockedRes = await runLibrarySync({ storage: storageB, session: sessionB, fetchImpl });
+  assert.match(lockedRes.status.message, /待解锁同步/);
+  assert.equal((await loadDatabase(storageB)).assets.length, 0);
+
+  // Unlock Device B -> decrypts and restores private AIGC prompt automatically
+  await unlockPrivateSyncSession('secret-pass', { storage: storageB, session: sessionB });
+  const unlockedRes = await runLibrarySync({ storage: storageB, session: sessionB, fetchImpl });
+  assert.equal(unlockedRes.status.message, '同步完成');
+  assert.equal((await loadDatabase(storageB)).assets.find((a) => a.id === 'priv1')?.content, 'TOP_SECRET_AIGC_PROMPT');
+
+  // Device C with wrong password fails closed without overwriting remote vault
+  const storageC = storageFor(await setPrivacyPassword(createEmptyDatabase(), 'other-pass'));
+  const sessionC = storageFor();
+  await configureSync({ repository: 'https://sync.example.workers.dev', token: 'worker-secret', enabled: true, includePrivate: true }, storageC);
+  await unlockPrivateSyncSession('other-pass', { storage: storageC, session: sessionC });
+  const vaultBeforeWrong = structuredClone(remoteDoc.privateVault);
+  await assert.rejects(runLibrarySync({ storage: storageC, session: sessionC, fetchImpl }), /解密失败/);
+  assert.deepEqual(remoteDoc.privateVault, vaultBeforeWrong);
+
+  // Device D with includePrivate: false uploads normal asset while preserving remote privateVault
+  const storageD = storageFor();
+  await configureSync({ repository: 'https://sync.example.workers.dev', token: 'worker-secret', enabled: true, includePrivate: false }, storageD);
+  await applyDatabaseChange((db) => saveAsset(db, { type: 'command', content: 'git status' }, { id: 'cmdD', now: 15 }).database, storageD);
+  await runLibrarySync({ storage: storageD, session: null, fetchImpl });
+  assert.equal(remoteDoc.records['asset:cmdD'].value.content, 'git status');
+  assert.deepEqual(remoteDoc.privateVault, vaultBeforeWrong);
+
+  // Concurrent private edit conflict between Device A and Device B keeps conflict copy
+  await applyDatabaseChange((db) => saveAsset(db, { id: 'priv1', type: 'aigc', privacy: 'private', content: 'EDIT_FROM_A' }, { now: 20 }).database, storageA);
+  await applyDatabaseChange((db) => saveAsset(db, { id: 'priv1', type: 'aigc', privacy: 'private', content: 'EDIT_FROM_B' }, { now: 21 }).database, storageB);
+  await runLibrarySync({ storage: storageA, session: sessionA, fetchImpl });
+  const conflictRes = await runLibrarySync({ storage: storageB, session: sessionB, fetchImpl });
+  assert.equal(conflictRes.status.conflicts, 1);
+  const bPrivate = (await loadDatabase(storageB)).assets.filter((a) => a.privacy === 'private');
+  assert.equal(bPrivate.length, 2);
+  assert.ok(bPrivate.some((a) => a.content === 'EDIT_FROM_A'));
+  assert.ok(bPrivate.some((a) => a.content === 'EDIT_FROM_B'));
+
+  // Delete on Device B propagates to Device A
+  await applyDatabaseChange((db) => removeAsset(db, 'priv1'), storageB);
+  await runLibrarySync({ storage: storageB, session: sessionB, fetchImpl });
+  await runLibrarySync({ storage: storageA, session: sessionA, fetchImpl });
+  assert.equal((await loadDatabase(storageA)).assets.some((a) => a.id === 'priv1'), false);
+
+  // relevantLibraryChange respects includePrivate flag
+  const before = await loadDatabase(storageA);
+  const after = saveAsset(before, { type: 'aigc', privacy: 'private', content: 'NEW_PRIV' }, { id: 'priv2', now: 30 }).database;
+  assert.equal(relevantLibraryChange(before, after, false), false);
+  assert.equal(relevantLibraryChange(before, after, true), true);
+
+  // Validation rejects malformed privateVault and clearPrivateSyncSession works
+  assert.throws(() => validateSyncDocument({ format: SYNC_FORMAT, version: 1, records: {}, privateVault: { algorithm: 'BAD', salt: 'AA==', iv: 'AA==', ciphertext: 'AA==' } }), /格式无效/);
+  await clearPrivateSyncSession(sessionA);
+  assert.equal((await syncSettings(storageA, sessionA)).privateUnlocked, false);
+
+  // Direct merge/apply helpers handle delete-vs-edit conflicts cleanly
+  const basePriv = privateLibraryRecords(dbA);
+  const editedPriv = { 'asset:priv1': { value: { ...basePriv['asset:priv1'].value, content: 'KEEP_EDIT' } } };
+  const deletedPriv = { 'asset:priv1': { deleted: true } };
+  const mergedDel = mergePrivateLibrary(editedPriv, deletedPriv, basePriv);
+  assert.equal(mergedDel.conflicts, 1);
+  assert.equal(mergedDel.records['asset:priv1'].deleted, true);
+  assert.equal(Object.values(mergedDel.records).some((r) => r.value?.content === 'KEEP_EDIT'), true);
+  const applied = applyPrivateLibrary(createEmptyDatabase(), mergedDel.records);
+  assert.equal(applied.assets.some((a) => a.content === 'KEEP_EDIT' && a.privacy === 'private'), true);
+  const roundTripVault = await encryptPrivateRecords('secret-pass', editedPriv);
+  assert.deepEqual(await decryptPrivateRecords('secret-pass', roundTripVault), editedPriv);
 });

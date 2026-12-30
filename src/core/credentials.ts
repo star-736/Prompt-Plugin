@@ -33,19 +33,26 @@ async function encryptionKey(password: string, salt: Uint8Array<ArrayBuffer>, cr
   const material = await cryptoApi.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);
   return cryptoApi.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
-export async function encryptProviderKey(password, apiKey, cryptoApi = globalThis.crypto) {
-  if (!String(apiKey ?? '').trim()) throw new Error('请输入 API Key。');
+export async function encryptSecretText(password: string, plaintext: string, cryptoApi = globalThis.crypto): Promise<ProviderSecret> {
   const salt = randomBytes(16, cryptoApi); const iv = randomBytes(12, cryptoApi);
   const key = await encryptionKey(password, salt, cryptoApi);
-  const cipher = await cryptoApi.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(apiKey));
+  const cipher = await cryptoApi.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(plaintext));
   return { algorithm: 'AES-GCM/PBKDF2-SHA-256', salt: base64(salt), iv: base64(iv), ciphertext: base64(new Uint8Array(cipher)) };
+}
+export async function decryptSecretText(password: string, secret: ProviderSecret, cryptoApi = globalThis.crypto): Promise<string> {
+  if (!secret?.salt || !secret?.iv || !secret?.ciphertext) throw new Error('加密数据不完整。');
+  const key = await encryptionKey(password, fromBase64(secret.salt), cryptoApi);
+  const plain = await cryptoApi.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(secret.iv) }, key, fromBase64(secret.ciphertext));
+  return decoder.decode(plain);
+}
+export async function encryptProviderKey(password, apiKey, cryptoApi = globalThis.crypto) {
+  if (!String(apiKey ?? '').trim()) throw new Error('请输入 API Key。');
+  return encryptSecretText(password, apiKey, cryptoApi);
 }
 export async function decryptProviderKey(password: string, secret: ProviderSecret, cryptoApi = globalThis.crypto) {
   if (!secret?.salt || !secret?.iv || !secret?.ciphertext) throw new Error('找不到加密的 API Key。');
   try {
-    const key = await encryptionKey(password, fromBase64(secret.salt), cryptoApi);
-    const plain = await cryptoApi.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(secret.iv) }, key, fromBase64(secret.ciphertext));
-    return decoder.decode(plain);
+    return await decryptSecretText(password, secret, cryptoApi);
   } catch { throw new Error('无法解锁 API Key，请检查隐私锁密码。'); }
 }
 export async function saveProviderConfig(database: Database, providerInput: ProviderInput, password, cryptoApi = globalThis.crypto) {

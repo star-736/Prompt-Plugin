@@ -198,7 +198,8 @@ function syncFormValues(form: HTMLFormElement) {
     repository: form.querySelector<HTMLInputElement>('[name=repository]').value,
     token: form.querySelector<HTMLInputElement>('[name=token]').value,
     enabled: form.querySelector<HTMLInputElement>('[name=enabled]').checked,
-    automatic: form.querySelector<HTMLInputElement>('[name=automatic]').checked
+    automatic: form.querySelector<HTMLInputElement>('[name=automatic]').checked,
+    includePrivate: form.querySelector<HTMLInputElement>('[name=includePrivate]')?.checked === true
   };
 }
 
@@ -639,7 +640,7 @@ function renderSettings() {
     <div class="setting-row setting-row-stack"><div><div class="setting-title">资料库云同步</div></div>
       <form id="library-sync-form">
         <div class="library-sync-fields"><label>同步地址或私有仓库<input name="repository" aria-label="同步仓库" placeholder="https://xxx.workers.dev 或 owner/repo" value="${escapeHtml(syncForm?.repository ?? '')}" maxlength="200" required /></label><label>同步口令 / Token<input name="token" type="password" autocomplete="new-password" aria-label="同步专用 Token" placeholder="${state.librarySync?.configured ? '已配置；留空保留' : '粘贴同步口令或 Token'}" maxlength="512" /></label></div>
-        <div class="library-sync-options"><label><input name="enabled" type="checkbox" ${syncForm?.enabled ? 'checked' : ''} />启用同步</label><label><input name="automatic" type="checkbox" ${syncForm?.automatic !== false ? 'checked' : ''} />自动同步</label></div>
+        <div class="library-sync-options"><label><input name="enabled" type="checkbox" ${syncForm?.enabled ? 'checked' : ''} />启用同步</label><label><input name="automatic" type="checkbox" ${syncForm?.automatic !== false ? 'checked' : ''} />自动同步</label><label><input name="includePrivate" type="checkbox" ${syncForm?.includePrivate ? 'checked' : ''} />加密同步私密库</label></div>
         <div class="library-sync-actions"><button class="button button-primary button-small" type="submit" ${state.librarySyncBusy ? 'disabled' : ''}>保存设置</button><button class="button button-ghost button-small" type="button" data-action="library-sync-now" ${state.librarySyncBusy ? 'disabled' : ''}>${state.librarySyncBusy ? '正在同步…' : '立即同步'}</button><button class="button button-ghost button-small" type="button" data-action="library-sync-remove">移除设置</button>${state.librarySyncDraft ? '<button class="button button-ghost button-small" type="button" data-action="library-sync-draft-discard">放弃暂存</button>' : ''}</div>
         <div class="library-sync-status ${state.librarySync?.status?.state === 'error' ? 'is-error' : ''}" role="status">${escapeHtml(state.librarySync?.status?.message ?? '尚未同步')}${state.librarySync?.status?.lastSyncedAt ? ` · ${new Date(state.librarySync.status.lastSyncedAt).toLocaleString()}` : ''}</div>
         <div id="library-sync-draft-status" class="library-sync-status" role="status"${syncDraftMessage ? '' : ' hidden'}>${escapeHtml(syncDraftMessage)}</div>
@@ -1022,6 +1023,7 @@ async function handlePrivateGate(form: HTMLFormElement) {
     try { await commit((db) => setPrivacyPassword(db, password)); } catch (reason) { return setError(reason.message); }
   } else if (!await verifyPrivacyPassword(state.database, password)) return setError('密码不正确。');
   state.unlockedPrivate = true;
+  void sendBackground({ type: 'library-sync-unlock-private', password }).catch(() => {});
   if (state.lockReturn === 'export') {
     state.lockReturn = null;
     state.view = 'settings';
@@ -1044,6 +1046,8 @@ async function resetLock(form: HTMLFormElement) {
   try {
     await commit((db) => setPrivacyPassword(db, password));
     void sendBackground({ type: 'clear-ai-session' });
+    void sendBackground({ type: 'clear-private-sync-session' }).catch(() => {});
+    void sendBackground({ type: 'library-sync-unlock-private', password }).catch(() => {});
     state.unlockedPrivate = true;
     state.view = 'settings';
     render();

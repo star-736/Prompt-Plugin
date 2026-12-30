@@ -119,7 +119,7 @@ export interface Database {
   categories: Category[];
   drafts: Record<string, Draft>;
   syncWithdrawals?: string[];
-  syncLedger?: { repository: string; records: SyncRecords };
+  syncLedger?: { repository: string; records: SyncRecords; privateRecords?: SyncRecords };
 }
 export interface Backup { format: string; version: number; exportedAt?: number; categories: Category[]; assets: Asset[]; packages: SkillPackage[] }
 export interface PackageMapping { sourcePackageId: string; targetPackageId: string }
@@ -154,10 +154,11 @@ export interface SyncValue extends Partial<Asset>, Partial<Category> {
   id: string;
   package?: { files: PackageFile[]; source: GitHubSource };
 }
+export type EncryptedVault = ProviderSecret;
 export interface SyncRecord { value?: SyncValue; deleted?: true; withdrawn?: true }
 export type SyncRecords = Record<string, SyncRecord>;
-export interface SyncDocument { format: string; version: number; records: SyncRecords }
-export interface SyncConfig { repository: string; token: string; enabled: boolean; automatic: boolean; generation: string }
+export interface SyncDocument { format: string; version: number; records: SyncRecords; privateVault?: EncryptedVault }
+export interface SyncConfig { repository: string; token: string; enabled: boolean; automatic: boolean; includePrivate?: boolean; generation: string }
 export interface SyncStatus { state: string; message: string; lastSyncedAt?: number; conflicts?: number }
-export interface SyncSettings { repository: string; enabled: boolean; automatic: boolean; configured: boolean; status: SyncStatus }
-export interface SyncDraft { repository: string; token: string; enabled: boolean; automatic: boolean }
+export interface SyncSettings { repository: string; enabled: boolean; automatic: boolean; includePrivate?: boolean; privateUnlocked?: boolean; configured: boolean; status: SyncStatus }
+export interface SyncDraft { repository: string; token: string; enabled: boolean; automatic: boolean; includePrivate?: boolean }

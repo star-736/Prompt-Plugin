@@ -16,7 +16,8 @@ function draftFields(input: Partial<SyncDraft>): SyncDraft {
     repository: String(input.repository ?? '').slice(0, 200),
     token: String(input.token ?? '').slice(0, 512),
     enabled: input.enabled === true,
-    automatic: input.automatic !== false
+    automatic: input.automatic !== false,
+    includePrivate: input.includePrivate === true
   };
 }
 

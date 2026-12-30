@@ -8,7 +8,7 @@ test('draft stays in trusted session storage and failed submission keeps input',
   const storage = stub.chrome.storage.session;
   assert.equal(await readSyncSettingsDraft(storage), null);
   await writeSyncSettingsDraft({ repository: 'owner/repo', token: 'partial token', enabled: true, automatic: false, secret: 'ignored' }, storage);
-  assert.deepEqual(stub.session[SYNC_SETTINGS_DRAFT_KEY], { repository: 'owner/repo', token: 'partial token', enabled: true, automatic: false });
+  assert.deepEqual(stub.session[SYNC_SETTINGS_DRAFT_KEY], { repository: 'owner/repo', token: 'partial token', enabled: true, automatic: false, includePrivate: false });
   assert.deepEqual(stub.local, {});
   await assert.rejects(submitSyncSettings(async () => { throw new Error('invalid'); }, storage), /invalid/);
   assert.equal((await readSyncSettingsDraft(storage)).token, 'partial token');

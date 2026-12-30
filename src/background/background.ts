@@ -1,6 +1,6 @@
 import { EXTENSION_PATHS } from '../platform/extension-paths.js';
 import { isRestrictedTabUrl } from '../content/in-place.js';
-import { configureSync, removeSyncConfiguration, syncSettings, runLibrarySync, scheduleLibrarySync, relevantLibraryChange, SYNC_CONFIG_KEY, SYNC_ALARM, SYNC_DEBOUNCE_ALARM } from '../features/github/github-sync.js';
+import { configureSync, removeSyncConfiguration, syncSettings, runLibrarySync, scheduleLibrarySync, relevantLibraryChange, unlockPrivateSyncSession, clearPrivateSyncSession, SYNC_CONFIG_KEY, SYNC_ALARM, SYNC_DEBOUNCE_ALARM } from '../features/github/github-sync.js';
 import { restrictLocalStorage } from '../features/github/github-auth.js';
 import { AI_ALARM, aiSessionStatus, clearAiSession, deleteProvider, processAiQueue, queueExisting, saveProvider, scheduleAi, testProvider, unlockAi } from './ai-worker.js';
 import { collectFromActiveTab, updateGitHubSkill } from './github-collection.js';
@@ -41,6 +41,8 @@ export async function handleRuntimeMessage(message, sender = {}) {
   if (message.type === 'library-sync-settings') return syncSettings();
   if (message.type === 'library-sync-configure') { const result = await submitSyncSettings(() => configureSync(message.config)); await scheduleLibrarySync(); return result; }
   if (message.type === 'library-sync-now') return runLibrarySync();
+  if (message.type === 'library-sync-unlock-private') { const unlocked = await unlockPrivateSyncSession(message.password); const settings = await syncSettings(); if (settings.enabled && settings.includePrivate) void runLibrarySync().catch(() => {}); return unlocked; }
+  if (message.type === 'clear-private-sync-session') return clearPrivateSyncSession();
   if (message.type === 'library-sync-open') { await scheduleLibrarySync(); const settings = await syncSettings(); if (settings.enabled && settings.automatic) void runLibrarySync().catch(() => {}); return settings; }
   if (message.type === 'schedule-ai') { await scheduleAi(); return { ok: true }; }
   if (message.type === 'process-ai-now') { await processAiQueue(); return { ok: true }; }
@@ -65,7 +67,7 @@ export async function handleRuntimeMessage(message, sender = {}) {
 
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === AI_ALARM) void processAiQueue(); });
 chrome.runtime.onInstalled.addListener(() => { void restrictLocalStorage(); ensureContextMenu(); void syncContentScripts(); void chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {}); });
-chrome.runtime.onStartup.addListener(() => { void restrictLocalStorage(); void clearAiSession(); void syncContentScripts(); void chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { void restrictLocalStorage(); void clearAiSession(); void clearPrivateSyncSession(); void syncContentScripts(); void chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {}); });
 chrome.action?.onClicked?.addListener((tab) => {
   if (!tab?.id || !tab.url || isRestrictedTabUrl(tab.url)) {
     if (tab?.windowId != null) void chrome.sidePanel?.open?.({ windowId: tab.windowId }).catch(() => {});
@@ -87,10 +89,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes[SYNC_CONFIG_KEY]) void scheduleLibrarySync();
   const change = changes['futurecontext.v1'];
-  if (!change || !relevantLibraryChange(change.oldValue, change.newValue)) return;
-  void scheduleLibrarySync({ changed: true });
-  clearTimeout(librarySyncTimer);
-  librarySyncTimer = setTimeout(async () => { const settings = await syncSettings(); if (settings.enabled && settings.automatic) void runLibrarySync().catch(() => {}); }, 7000);
+  if (!change) return;
+  void syncSettings().then((settings) => {
+    if (!relevantLibraryChange(change.oldValue, change.newValue, settings.includePrivate === true)) return;
+    void scheduleLibrarySync({ changed: true });
+    clearTimeout(librarySyncTimer);
+    librarySyncTimer = setTimeout(async () => { const current = await syncSettings(); if (current.enabled && current.automatic) void runLibrarySync().catch(() => {}); }, 7000);
+  }).catch(() => {});
 });
 chrome.alarms.onAlarm.addListener((alarm) => { if ([SYNC_ALARM, SYNC_DEBOUNCE_ALARM].includes(alarm.name)) void syncSettings().then((settings) => { if (settings.enabled && settings.automatic) return runLibrarySync(); }).catch(() => {}); });
 chrome.runtime.onStartup.addListener(() => { void scheduleLibrarySync(); });
