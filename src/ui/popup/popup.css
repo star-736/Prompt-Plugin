@@ -647,6 +647,30 @@ html:not(.toolbar-popup) .field textarea.skill-editor { min-height: clamp(220px,
 .editor-category-create { margin: 2px 0 0; }
 
 /* Settings & Lists */
+.settings-sections { display: grid; gap: 10px; }
+.settings-group {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.settings-group > * + * { border-top: 1px solid var(--line); }
+.settings-group .setting-row {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  min-height: 44px;
+  padding: 10px 14px;
+}
+.settings-group .setting-row-stack { gap: 8px; grid-template-columns: minmax(0, 1fr); padding: 12px 14px; }
+.settings-group .agent-folder-root { background: transparent; border: 0; border-radius: 0; }
+.settings-group .agent-folder-summary { padding: 11px 14px; }
+.setting-disclosure > #github-token-form { padding: 0 14px 12px; }
+.setting-disclosure[open] > .agent-folder-summary::before { content: "▾"; }
+.setting-head { align-items: baseline; display: flex; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.setting-meta { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.setting-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: flex-end; }
+
 .settings-list, .category-list, .proposal-list, .package-tree { display: grid; gap: 8px; }
 .setting-row, .category-row, .section-card {
   align-items: center;
@@ -654,32 +678,33 @@ html:not(.toolbar-popup) .field textarea.skill-editor { min-height: clamp(220px,
   border: 1px solid var(--edge);
   border-radius: 12px;
   display: grid;
-  gap: 10px 12px;
+  gap: 8px 12px;
   grid-template-columns: minmax(0, 1fr) auto;
-  padding: 12px 14px;
+  padding: 11px 14px;
 }
 .section-card { display: block; padding: 14px; }
 .section-card h2 { color: var(--fg); font-size: 13px; font-weight: 600; margin: 0 0 6px; }
 .section-card p { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0; }
 .setting-row > *, .category-row > *, .section-card, .package-tree, .package-tree-children, .asset-list > * { min-width: 0; }
 .setting-row:has(#github-token-form), .setting-row:has(#library-sync-form) { grid-template-columns: minmax(0, 1fr); }
-.setting-title, .category-name { color: var(--fg); font-size: 13px; font-weight: 600; }
+.setting-title, .category-name { color: var(--fg); font-size: 13px; font-weight: 500; }
 .setting-description, .category-count { color: var(--muted); font-size: 12px; line-height: 1.45; margin-top: 2px; }
 .category-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .inline-create { display: flex; gap: 8px; margin-bottom: 12px; max-width: 100%; min-width: 0; width: 100%; }
 .inline-create input { flex: 1 1 auto; }
 
 #github-token-form { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-#github-token { flex: 1 1 180px; }
+#github-token { flex: 1 1 160px; font-size: 12.5px; padding: 7px 10px; }
 #github-token-status { color: var(--danger); font-size: 12px; width: 100%; }
 
-#library-sync-form { display: grid; gap: 10px; min-width: 0; }
-.library-sync-fields { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.library-sync-fields label { color: var(--muted); display: grid; font-size: 12px; font-weight: 500; gap: 5px; min-width: 0; }
-.library-sync-options, .library-sync-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 12px; }
-.library-sync-options label, .switch-label { align-items: center; color: var(--fg-secondary); display: inline-flex; font-size: 12px; gap: 5px; }
+#library-sync-form { display: grid; gap: 8px; min-width: 0; }
+.library-sync-fields { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.library-sync-fields label { color: var(--muted); display: grid; font-size: 11.5px; font-weight: 500; gap: 4px; min-width: 0; }
+.library-sync-fields input { font-size: 12.5px; padding: 7px 10px; }
+.library-sync-options, .library-sync-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.library-sync-options label, .switch-label { align-items: center; color: var(--fg-secondary); display: inline-flex; font-size: 12px; gap: 5px; white-space: nowrap; }
 .library-sync-options input, .switch-label input { accent-color: var(--fg); margin: 0; width: auto; }
-.library-sync-status { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.library-sync-status { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
 .library-sync-status.is-error { color: var(--danger); }
 
 .agent-folder-root { background: var(--surface); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; }
@@ -915,8 +940,8 @@ html:not(.toolbar-popup) .field textarea.skill-editor { min-height: clamp(220px,
 }
 @media (max-width: 520px) {
   .library-sync-fields { grid-template-columns: minmax(0, 1fr); }
-  .setting-row, .category-row { grid-template-columns: minmax(0, 1fr); }
-  .setting-actions, .category-actions { justify-content: flex-start; }
+  .category-row { grid-template-columns: minmax(0, 1fr); }
+  .category-actions { justify-content: flex-start; }
 }
 @media (max-width: 360px) {
   .asset-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }

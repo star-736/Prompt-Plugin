@@ -632,30 +632,40 @@ function renderSettings() {
   const lockStatus = hasPrivacyLock(state.database) ? '已设置' : '未设置';
   const ai = state.database.ai;
   const current = ai.providers.find((provider) => provider.id === ai.activeProviderId);
-  const status = ai.status?.state === 'paused' ? ai.status.message : ai.enabled ? '后台整理已开启' : '后台整理未开启';
+  const aiMeta = ai.status?.state === 'paused' ? ai.status.message : (current ? current.label : '');
   const inPlace = state.database.settings.inPlace;
   const usage = usageSummary(state.database);
   const syncForm = state.librarySyncDraft ?? state.librarySync;
-  return `${renderReadOnlyBanner()}${pageHeading('设置', 'library')}<div class="settings-list">
-    <div class="setting-row setting-row-stack"><div><div class="setting-title">资料库云同步</div></div>
-      <form id="library-sync-form">
-        <div class="library-sync-fields"><label>同步地址或私有仓库<input name="repository" aria-label="同步仓库" placeholder="https://xxx.workers.dev 或 owner/repo" value="${escapeHtml(syncForm?.repository ?? '')}" maxlength="200" required /></label><label>同步口令 / Token<input name="token" type="password" autocomplete="new-password" aria-label="同步专用 Token" placeholder="${state.librarySync?.configured ? '已配置；留空保留' : '粘贴同步口令或 Token'}" maxlength="512" /></label></div>
-        <div class="library-sync-options"><label><input name="enabled" type="checkbox" ${syncForm?.enabled ? 'checked' : ''} />启用同步</label><label><input name="automatic" type="checkbox" ${syncForm?.automatic !== false ? 'checked' : ''} />自动同步</label><label><input name="includePrivate" type="checkbox" ${syncForm?.includePrivate ? 'checked' : ''} />加密同步私密库</label></div>
-        <div class="library-sync-actions"><button class="button button-primary button-small" type="submit" ${state.librarySyncBusy ? 'disabled' : ''}>保存设置</button><button class="button button-ghost button-small" type="button" data-action="library-sync-now" ${state.librarySyncBusy ? 'disabled' : ''}>${state.librarySyncBusy ? '正在同步…' : '立即同步'}</button><button class="button button-ghost button-small" type="button" data-action="library-sync-remove">移除设置</button>${state.librarySyncDraft ? '<button class="button button-ghost button-small" type="button" data-action="library-sync-draft-discard">放弃暂存</button>' : ''}</div>
-        <div class="library-sync-status ${state.librarySync?.status?.state === 'error' ? 'is-error' : ''}" role="status">${escapeHtml(state.librarySync?.status?.message ?? '尚未同步')}${state.librarySync?.status?.lastSyncedAt ? ` · ${new Date(state.librarySync.status.lastSyncedAt).toLocaleString()}` : ''}</div>
-        <div id="library-sync-draft-status" class="library-sync-status" role="status"${syncDraftMessage ? '' : ' hidden'}>${escapeHtml(syncDraftMessage)}</div>
-      </form></div>
-    <div class="setting-row setting-row-stack"><div><div class="setting-title">GitHub Skill 收集 Token（可选）</div><div class="setting-description">${state.githubTokenConfigured ? '已配置' : '未配置'}</div></div><form id="github-token-form"><input id="github-token" type="password" autocomplete="new-password" aria-label="GitHub Skill 收集 Token" placeholder="粘贴 Token（可选）" maxlength="512" required /><button class="button button-primary button-small" type="submit">保存 Token</button><button class="button button-ghost button-small" type="button" data-action="remove-github-token">移除 Token</button><div id="github-token-status" role="status"></div></form></div>
-    <div class="setting-row"><div><div class="setting-title">隐私锁</div><div class="setting-description">${lockStatus}</div></div><button class="button button-ghost button-small" type="button" data-action="reset-lock">${hasPrivacyLock(state.database) ? '重设隐私锁' : '设置隐私锁'}</button></div>
-    <div class="setting-row setting-row-stack"><div><div class="setting-title">后台 AI 整理</div><div class="setting-description">${escapeHtml(status)}${current ? ` · ${escapeHtml(current.label)}` : ''}</div></div><div class="setting-actions"><label class="switch-label"><input id="ai-enabled" type="checkbox" ${ai.enabled ? 'checked' : ''} />开启</label><button class="button button-ghost button-small" type="button" data-action="manage-providers">Provider</button></div></div>
-    <div class="setting-row setting-row-stack"><div><div class="setting-title">就地取用</div><div class="setting-description">${inPlace.sites.length} 个站点 · // 或 ${SHORTCUT_LABEL}</div></div><div class="setting-actions"><label class="switch-label"><input id="inplace-enabled" type="checkbox" ${inPlace.enabled ? 'checked' : ''} />开启</label><label class="switch-label"><input id="inplace-trigger" type="checkbox" ${inPlace.triggerEnabled ? 'checked' : ''} />// 触发符</label><button class="button button-ghost button-small" type="button" data-action="manage-sites">站点</button></div></div>
-    <div class="setting-row"><div><div class="setting-title">取用概览</div><div class="setting-description">本周 ${usage.week} 次 · 近 30 天 ${usage.month} 次 · 累计 ${usage.total} 次</div></div><span></span></div>
-    <div class="setting-row"><div><div class="setting-title">整理现有内容</div></div><button class="button button-ghost button-small" type="button" data-action="organize-existing">整理</button></div>
-    <div class="setting-row"><div><div class="setting-title">分类结构建议</div></div><button class="button button-ghost button-small" type="button" data-action="view-proposals">${ai.proposals.filter((proposal) => proposal.status === 'pending').length ? '查看建议' : '暂无建议'}</button></div>
-    <div class="setting-row"><div><div class="setting-title">整理阈值</div><div class="setting-description">未分类 ${ai.thresholds.uncategorized} 条 · 结构检查 ${ai.thresholds.restructureChanges} 条 / ${ai.thresholds.restructureDays} 天</div></div><button class="button button-ghost button-small" type="button" data-action="edit-ai-thresholds">调整</button></div>
-    <div id="agent-folder-list">${renderAgentFolderRows()}</div>
-    <div class="setting-row"><div><div class="setting-title">导出全部数据</div></div><button class="button button-ghost button-small" type="button" data-action="export-backup">导出</button></div>
-    <div class="setting-row"><div><div class="setting-title">导入备份</div></div><button class="button button-ghost button-small" type="button" data-action="import-backup">导入</button></div>
+  const pendingProposals = ai.proposals.filter((proposal) => proposal.status === 'pending').length;
+  return `${renderReadOnlyBanner()}${pageHeading('设置', 'library')}<div class="settings-sections">
+    <section class="settings-group">
+      <div class="setting-row setting-row-stack">
+        <div class="setting-title">资料库云同步</div>
+        <form id="library-sync-form">
+          <div class="library-sync-fields"><label>同步地址或私有仓库<input name="repository" aria-label="同步仓库" placeholder="https://xxx.workers.dev 或 owner/repo" value="${escapeHtml(syncForm?.repository ?? '')}" maxlength="200" required /></label><label>同步口令 / Token<input name="token" type="password" autocomplete="new-password" aria-label="同步专用 Token" placeholder="${state.librarySync?.configured ? '已配置；留空保留' : '粘贴同步口令或 Token'}" maxlength="512" /></label></div>
+          <div class="library-sync-options"><label><input name="enabled" type="checkbox" ${syncForm?.enabled ? 'checked' : ''} />启用同步</label><label><input name="automatic" type="checkbox" ${syncForm?.automatic !== false ? 'checked' : ''} />自动同步</label><label><input name="includePrivate" type="checkbox" ${syncForm?.includePrivate ? 'checked' : ''} />加密同步私密库</label></div>
+          <div class="library-sync-actions"><button class="button button-primary button-small" type="submit" ${state.librarySyncBusy ? 'disabled' : ''}>保存设置</button><button class="button button-ghost button-small" type="button" data-action="library-sync-now" ${state.librarySyncBusy ? 'disabled' : ''}>${state.librarySyncBusy ? '正在同步…' : '立即同步'}</button><button class="button button-ghost button-small" type="button" data-action="library-sync-remove">移除设置</button>${state.librarySyncDraft ? '<button class="button button-ghost button-small" type="button" data-action="library-sync-draft-discard">放弃暂存</button>' : ''}</div>
+          <div class="library-sync-status ${state.librarySync?.status?.state === 'error' ? 'is-error' : ''}" role="status">${escapeHtml(state.librarySync?.status?.message ?? '尚未同步')}${state.librarySync?.status?.lastSyncedAt ? ` · ${new Date(state.librarySync.status.lastSyncedAt).toLocaleString()}` : ''}</div>
+          <div id="library-sync-draft-status" class="library-sync-status" role="status"${syncDraftMessage ? '' : ' hidden'}>${escapeHtml(syncDraftMessage)}</div>
+        </form>
+      </div>
+    </section>
+    <section class="settings-group">
+      <div class="setting-row"><div class="setting-head"><span class="setting-title">隐私锁</span><span class="setting-meta">${lockStatus}</span></div><button class="button button-ghost button-small" type="button" data-action="reset-lock">${hasPrivacyLock(state.database) ? '重设' : '设置'}</button></div>
+      <div class="setting-row"><div class="setting-head"><span class="setting-title">就地取用</span><span class="setting-meta">${inPlace.sites.length} 站点</span></div><div class="setting-actions"><label class="switch-label"><input id="inplace-enabled" type="checkbox" ${inPlace.enabled ? 'checked' : ''} />开启</label><label class="switch-label" title="在输入框键入 // 触发取用面板"><input id="inplace-trigger" type="checkbox" ${inPlace.triggerEnabled ? 'checked' : ''} />//</label><button class="button button-ghost button-small" type="button" data-action="manage-sites">站点</button></div></div>
+      <details class="setting-disclosure"><summary class="agent-folder-summary"><span class="setting-title">GitHub Skill 收集 Token（可选）</span><span class="setting-meta">${state.githubTokenConfigured ? '已配置' : '未配置'}</span></summary><form id="github-token-form"><input id="github-token" type="password" autocomplete="new-password" aria-label="GitHub Skill 收集 Token" placeholder="粘贴 Token" maxlength="512" required /><button class="button button-primary button-small" type="submit">保存</button><button class="button button-ghost button-small" type="button" data-action="remove-github-token">移除</button><div id="github-token-status" role="status"></div></form></details>
+      <div id="agent-folder-list">${renderAgentFolderRows()}</div>
+    </section>
+    <section class="settings-group">
+      <div class="setting-row"><div class="setting-head"><span class="setting-title">后台 AI 整理</span>${aiMeta ? `<span class="setting-meta">${escapeHtml(aiMeta)}</span>` : ''}</div><div class="setting-actions"><label class="switch-label"><input id="ai-enabled" type="checkbox" ${ai.enabled ? 'checked' : ''} />开启</label><button class="button button-ghost button-small" type="button" data-action="manage-providers">Provider</button></div></div>
+      <div class="setting-row"><div class="setting-head"><span class="setting-title">整理现有内容</span></div><button class="button button-ghost button-small" type="button" data-action="organize-existing">整理</button></div>
+      <div class="setting-row"><div class="setting-head"><span class="setting-title">分类结构建议</span></div><button class="button button-ghost button-small" type="button" data-action="view-proposals">${pendingProposals ? `查看（${pendingProposals}）` : '暂无'}</button></div>
+      <div class="setting-row"><div class="setting-head"><span class="setting-title">整理阈值</span><span class="setting-meta">${ai.thresholds.uncategorized} / ${ai.thresholds.restructureChanges} / ${ai.thresholds.restructureDays}天</span></div><button class="button button-ghost button-small" type="button" data-action="edit-ai-thresholds">调整</button></div>
+    </section>
+    <section class="settings-group">
+      <div class="setting-row"><div class="setting-head"><span class="setting-title">取用概览</span></div><span class="setting-meta">周 ${usage.week} · 月 ${usage.month} · 累计 ${usage.total}</span></div>
+      <div class="setting-row"><div class="setting-head"><span class="setting-title">数据备份</span></div><div class="setting-actions"><button class="button button-ghost button-small" type="button" data-action="export-backup">导出</button><button class="button button-ghost button-small" type="button" data-action="import-backup">导入</button></div></div>
+    </section>
   </div>`;
 }
 
