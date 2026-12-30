@@ -1,6 +1,6 @@
-# GitHub 私有仓库同步技术规格
+# 跨设备同步技术规格（Cloudflare Worker / GitHub 私有仓库）
 
-配置步骤和失败处理见[配置指南](../CONFIGURATION.md)，产品范围见[当前规格](./SPEC.md)，方案选择理由见 [ADR 0012](../adr/0012-private-github-library-sync.md)。本文集中维护同步格式、提交、合并与调度约束。
+配置步骤和失败处理见[配置指南](../CONFIGURATION.md)，产品范围见[当前规格](./SPEC.md)，方案选择理由见 [ADR 0012](../adr/0012-private-github-library-sync.md)。本文集中维护同步格式、提交、合并、调度与 Cloudflare Worker 服务端约束。
 
 ## 范围与边界
 
@@ -23,6 +23,17 @@
 用户保存同步设置且启用时立即合并；立即同步按钮可手动触发。自动模式：相关持久变更后 7 秒防抖，30 秒持久报警补偿后台停止，5 分钟周期检查，工作区打开检查。浏览器/设备休眠可延后报警，界面不承诺精确时限。
 
 网络请求限制到 8 秒，取消或配置变更时阻止旧配置继续上传/应用。上传前重新检查个人私有属性与当前数据库 revision，使用既有数据库写锁保护最后一次 revision 检查、上传及配置写入；最终合并通过 applyDatabaseChange 重新读取并应用，避免远端读取期间的本地编辑被覆盖。GitHub SHA 409/422 最多重读三次。错误可见且后续自动检查重试，离线编辑仍保存本地。任何已在服务器完成的提交仍保留普通 Git 历史。
+
+## Cloudflare Worker + KV 同步服务
+
+除 GitHub 私有仓库外，扩展支持连接用户自建的 Cloudflare Worker + KV 同步服务（源码与部署说明见 [`sync-worker/`](../../sync-worker/README.md)），共用相同的白名单文档格式（`futurecontext.library-sync` v1，上限 15 MiB）、三方合并、撤回语义与客户端调度机制：
+
+- **鉴权与隔离**：客户端使用 `Authorization: Bearer <SYNC_SECRET>` 鉴权，Worker 端通过常量时间比对（`timingSafeEqual`）校验环境变量 `SYNC_SECRET`；本地 `syncLedger` 按同步目标键隔离，在 GitHub 与 Worker 之间切换不会删除本地数据。
+- **接口与乐观锁**：
+  - `GET /health`：返回服务健康状态。
+  - `GET /sync`：读取 KV 键 `library:current`，返回 `{ etag, updatedAt, document }`（未初始化返回 `404`）。
+  - `PUT /sync`：提交 `{ document, expectedEtag }`，校验文档格式、15 MiB 体积上限与 `expectedEtag`（基于序列化内容的 SHA-256）；若远端已更新则返回 `409 Conflict` 及最新 `etag`，由客户端重新读取合并后重试。
+- **版本快照保护**：每次内容有实质变更写入 `library:current` 前，自动将上一版本保留到 `library:prev`，并按 UTC 日期写入 `library:daily:YYYY-MM-DD`（保留 30 天 TTL），便于误操作回溯。
 
 ## 限制
 

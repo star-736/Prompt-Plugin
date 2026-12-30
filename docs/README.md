@@ -15,7 +15,7 @@
 | 想做什么 | 阅读位置 |
 | --- | --- |
 | 查当前功能、交互与边界 | [当前产品规格](./specs/SPEC.md) |
-| 查同步格式、合并、撤回与调度 | [同步技术规格](./specs/SPEC_GITHUB_SYNC.md) |
+| 查同步格式、Cloudflare Worker、合并与调度 | [跨设备同步技术规格](./specs/SPEC_GITHUB_SYNC.md) |
 | 修改代码与运行验证 | [开发指南](../AGENTS.md) |
 | 打包、准备商店文案和审核说明 | [发布指南](./PUBLISHING_CHECKLIST.md) |
 | 理解为什么这样设计 | 下方设计决策 |
