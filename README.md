@@ -43,7 +43,7 @@ npm run coverage
 npm run deploy:local
 ```
 
-`build` 清理并编译 `src/**/*.ts` 到 `dist/`，保留目录结构与 `.js` 模块导入路径。`dev` 持续编译，修改后在扩展管理页重新加载。`typecheck` 只检查类型；`check` 先构建，再检查产物语法、模块与页面资源引用及入口路径。`test` 和 `coverage` 自动先构建，测试实际编译产物；覆盖率最低要求为 92%。`deploy:local` 构建并将仅运行所需的文件同步到独立的日常扩展目录（默认 `~/Apps/futurecontext-live`）。
+`build` 清理并编译 `src/**/*.ts` 到 `dist/`，保留目录结构与 `.js` 模块导入路径。`dev` 持续编译，修改后在扩展管理页重新加载。`typecheck` 只检查类型；`check` 先构建，再检查产物语法、模块与页面资源引用及入口路径。`test` 和 `coverage` 自动先构建，测试实际编译产物；覆盖率最低要求为 92%。`deploy:local` 构建并将仅运行所需的文件同步到独立的日常扩展目录（默认 `~/Apps/cue-live`）。
 
 核心数据、文件包、存储适配器和页面会话的类型集中在对应 TypeScript 模块。当前采用兼容迁移配置，暂未启用 `noImplicitAny` 和严格空值检查；外部数据仍经过原有运行时校验，类型声明不会替代数据校验。测试和开发工具保留 `.mjs`，第三方 Markdown 运行时与 Geist 字体均从 `vendor/` 本地加载，不依赖运行时 CDN。
 

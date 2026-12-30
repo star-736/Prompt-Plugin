@@ -1,25 +1,25 @@
-# Bundled runtime dependencies & fonts
+# 随扩展分发的运行时依赖与字体
 
-These browser assets are bundled locally so the extension requires no runtime CDN or separate vendor build step. Include this directory in extension release archives. Application TypeScript is compiled separately with `npm run build`.
+本目录保存浏览器端运行所需的本地静态资源，使扩展无需依赖运行时 CDN 或额外打包工具。发布或部署扩展时须完整保留本目录；应用源码的 TypeScript 通过 `npm run build` 单独编译。
 
-## Markdown runtime
+## Markdown 运行时
 
-Copied verbatim from the exact npm versions pinned in `package.json` and `package-lock.json`:
+从 `package.json` 与 `package-lock.json` 锁定的 npm 版本原样拷贝：
 
-| File | npm source | License |
+| 文件 | npm 来源 | 许可证 |
 | --- | --- | --- |
 | `marked.js` | `marked@18.0.13/lib/marked.esm.js` | `marked.LICENSE` |
 | `dompurify.js` | `dompurify@3.4.15/dist/purify.es.mjs` | `dompurify.LICENSE` |
 
-The adjacent `.d.ts` files are local development declarations that reuse the types from the pinned npm packages; they are not runtime dependencies.
+同级 `.d.ts` 文件仅供本地开发类型检查，复用已锁定 npm 包的类型定义，不属于运行时依赖。
 
-## Bundled fonts
+## 内置字体
 
-| File | Source | License |
+| 文件 | 来源 | 许可证 |
 | --- | --- | --- |
-| `fonts/Geist-Variable.woff2` | Vercel Geist Sans variable font | `fonts/GEIST_LICENSE.txt` |
-| `fonts/GeistMono-Variable.woff2` | Vercel Geist Mono variable font | `fonts/GEIST_LICENSE.txt` |
+| `fonts/Geist-Variable.woff2` | Vercel Geist Sans 可变字体 | `fonts/GEIST_LICENSE.txt` |
+| `fonts/GeistMono-Variable.woff2` | Vercel Geist Mono 可变字体 | `fonts/GEIST_LICENSE.txt` |
 
-When updating dependencies, copy these two modules and their corresponding package-root `LICENSE` files again, then run the test suite and browser layout checks.
+升级 Markdown 依赖时，需重新拷贝上述两个模块及对应包根目录的 `LICENSE` 文件，并运行完整测试与浏览器排版检查。
 
-The renderer sanitizes Markdown HTML before inserting it into the extension, following the [Marked security guidance](https://marked.js.org/). Its allowlist excludes active HTML, arbitrary data attributes, and embedded remote resources.
+渲染器在将 Markdown 转为 HTML 插入扩展前会先消毒，遵循 [Marked 安全指南](https://marked.js.org/)，白名单排除可执行 HTML、任意 data 属性与嵌入的远程资源。

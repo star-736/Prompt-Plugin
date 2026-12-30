@@ -29,7 +29,7 @@
 
 打开 Cue「设置 → 同步设置」：
 
-- **仓库 / 服务地址**：填写部署后的 Worker URL（例如 `https://futurecontext-sync.<你的子域>.workers.dev`）
+- **仓库 / 服务地址**：填写部署后的 Worker URL（例如 `https://cue-sync.<你的子域>.workers.dev`）
 - **同步 Token**：粘贴你设置的 `SYNC_SECRET`
 - 勾选「启用同步」与「自动同步」→ 点击「保存设置」并授予该域名访问权限即可。
 

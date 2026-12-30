@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const target = resolve(process.argv[2] || process.env.FUTURECONTEXT_LIVE_DIR || join(homedir(), 'Apps', 'futurecontext-live'));
+const target = resolve(process.argv[2] || process.env.CUE_LIVE_DIR || join(homedir(), 'Apps', 'cue-live'));
 
 if (!existsSync(join(root, 'dist', 'background', 'background.js'))) {
   console.error('dist/ 尚未构建，请先运行 npm run build。');

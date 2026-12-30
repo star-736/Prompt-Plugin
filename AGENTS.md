@@ -2,7 +2,7 @@
 
 ## 项目与资料
 
-Cue（原名 FutureContext，内部存储键与同步协议保持向后兼容）是本地优先的 Chrome / Edge Manifest V3 扩展，管理 `General Prompt`、`Skill`、私密 `AIGC Prompt` 和 `Command`。使用 TypeScript、原生 ES Modules、HTML、CSS，以 `tsc` 编译到 `dist/`，不使用应用框架或打包器。
+Cue 是本地优先的 Chrome / Edge Manifest V3 扩展，管理 `General Prompt`、`Skill`、私密 `AIGC Prompt` 和 `Command`。使用 TypeScript、原生 ES Modules、HTML、CSS，以 `tsc` 编译到 `dist/`，不使用应用框架或打包器。
 
 - 先阅读 [README.md](README.md) 和 [docs/CONTEXT.md](docs/CONTEXT.md)，再按任务追踪实际源码、测试与调用者。
 - 文档入口见 [docs/README.md](docs/README.md)；当前产品规格为 [docs/specs/SPEC.md](docs/specs/SPEC.md)，同步技术细节见 `docs/specs/SPEC_GITHUB_SYNC.md`，关键设计决策位于 `docs/adr/`。阶段背景合并在 `docs/specs/HISTORY.md`；遇到历史描述与当前行为不一致，应验证代码并说明差异。
@@ -30,7 +30,7 @@ Cue（原名 FutureContext，内部存储键与同步协议保持向后兼容）
 ## 数据与并发约束
 
 - 保持存储键、备份格式和已发布数据兼容。遵守 [增量 schema 演进](docs/adr/0006-additive-schema-evolution-without-version-gating.md)；遇到更新版本的数据进入只读模式，不能用空资料库覆盖。
-- 共享资料库写入使用 `saveDatabase()` / `applyDatabaseChange()`，遵守 [跨上下文写锁](docs/adr/0011-serialize-database-writes-across-extension-contexts.md)。不要在 mutator 内嵌套申请同一写锁，或绕过入口直接覆盖 `futurecontext.v1`。
+- 共享资料库写入使用 `saveDatabase()` / `applyDatabaseChange()`，遵守 [跨上下文写锁](docs/adr/0011-serialize-database-writes-across-extension-contexts.md)。不要在 mutator 内嵌套申请同一写锁，或绕过入口直接覆盖本地资料库存储键。
 - 提交时基于锁内最新数据检查引用与 revision；UI 使用已确认的保存快照。`onSaved` 仅同步更新内存，不执行异步写入或抛出异常。
 - 排队超时只取消尚未开始的操作。已开始的持久化操作必须等待真实结果，不能通过 `Promise.race()` 提前释放锁并重复提交。
 - JSON 资料库和 IndexedDB 文件包不具备共同事务。处理提交失败与清理时保护仍被引用的文件包，不把保存后的清理失败误报成保存失败。
@@ -64,7 +64,7 @@ Cue（原名 FutureContext，内部存储键与同步协议保持向后兼容）
 
 保留用户已有修改。只有获得用户授权时才分派子 Agent；分工明确文件所有权，避免同时修改同一区域，整合后由主 Agent 验证。
 
-分析、计划和结果直接在会话汇报，默认使用中文；除非用户要求，不创建额外审计报告或计划 Markdown 文件。结果说明修改、实际验证、未验证限制和下一步风险，不把推测写成已确认的问题。
+分析、计划、结果汇报与仓库文档均统一使用中文；除非用户要求，不创建额外审计报告或计划 Markdown 文件。结果说明修改、实际验证、未验证限制和下一步风险，不把推测写成已确认的问题。
 
 ## 验证与运行
 
