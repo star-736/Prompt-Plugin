@@ -100,7 +100,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 chrome.alarms.onAlarm.addListener((alarm) => { if ([SYNC_ALARM, SYNC_DEBOUNCE_ALARM].includes(alarm.name)) void syncSettings().then((settings) => { if (settings.enabled && settings.automatic) return runLibrarySync(); }).catch(() => {}); });
 chrome.runtime.onStartup.addListener(() => { void scheduleLibrarySync(); });
 chrome.runtime.onInstalled.addListener(() => { void scheduleLibrarySync(); });
-chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === PACKAGE_RECOVERY_ALARM) return recoverPackages(); });
+chrome.alarms.onAlarm.addListener((alarm) => (alarm.name === PACKAGE_RECOVERY_ALARM ? recoverPackages() : undefined));
 chrome.runtime.onStartup.addListener(() => { void startPackageRecovery().catch(() => {});
 void chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false }).catch(() => {}); });
 chrome.runtime.onInstalled.addListener(() => { void startPackageRecovery().catch(() => {});

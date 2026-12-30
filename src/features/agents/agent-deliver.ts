@@ -206,7 +206,7 @@ export function sameDeliveryRecord(left: DeliveryRecord, right: DeliveryRecord) 
   return Boolean(left && right && left.slug === right.slug && Number(left.deliveredAt ?? 0) === Number(right.deliveredAt ?? 0) && Number(left.contentUpdatedAt ?? 0) === Number(right.contentUpdatedAt ?? 0));
 }
 
-function statusFromDisk(asset: Asset, target: string, disk: DiskInspection, record: DeliveryRecord): DeliveryStatus {
+function statusFromDisk(asset: Asset, disk: DiskInspection, record: DeliveryRecord): DeliveryStatus {
   if (disk.kind === 'ours') {
     const contentUpdatedAt = Number(disk.marker?.contentUpdatedAt ?? record?.contentUpdatedAt ?? 0);
     const deliveredAt = Number(disk.marker?.deliveredAt ?? record?.deliveredAt ?? 0);
@@ -231,11 +231,11 @@ export function resolveDeliveryStatus(asset: Asset, target: string, { bound = fa
   const ownKnownEmpty = !bound || disk?.kind === 'missing';
   const ownUnconfirmed = bound && disk == null;
   if (!ownUnconfirmed && disk && disk.kind !== 'missing') {
-    const own = statusFromDisk(asset, target, disk, record);
+    const own = statusFromDisk(asset, disk, record);
     if (own.state !== 'idle') return own;
   }
   if (ownKnownEmpty && usesSharedAgentsDirectory(target) && sharedDisk && sharedDisk.kind && sharedDisk.kind !== 'missing') {
-    return { ...statusFromDisk(asset, 'agents', sharedDisk, deliveryRecord(asset, 'agents')), via: 'agents' };
+    return { ...statusFromDisk(asset, sharedDisk, deliveryRecord(asset, 'agents')), via: 'agents' };
   }
   if (!bound) {
     if (!record) return { state: 'unbound', record: null };

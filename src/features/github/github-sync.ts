@@ -343,7 +343,7 @@ async function performSync({ storage = chrome.storage.local, session = defaultSe
   };
   try {
     await status('syncing', '正在同步…');
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; ; attempt += 1) {
       let remote: SyncDocument = { format: SYNC_FORMAT, version: 1, records: {} }; let sha;
       if (workerMode) {
         let data;

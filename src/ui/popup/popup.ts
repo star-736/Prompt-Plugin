@@ -49,7 +49,7 @@ import { githubToken, saveGitHubToken } from '../../features/github/github-auth.
 import { buildPackageFileTree, deletePackage, exportPackages, getPackage, putPackage, isTextFile } from '../../platform/package-store.js';
 import { githubSkillUrlError, inspectGitHubSkillUrl } from '../../features/github/github-skill.js';
 import { isPromptableSite, isRestrictedTabUrl, normalizeSiteOrigin, originCoveredBySites, originOfUrl, PALETTE_SCRIPT_FILE, patternsForSites, relatedMatchPatterns, SHORTCUT_LABEL, SITE_PRESETS, siteHost } from '../../content/in-place.js';
-import { AGENT_TARGETS, agentFolderBindGuide, agentPathHint, deliveryActionPlan, deliveryRecord, deliveryStateLabel, deliverySummary, resolveDeliveryStatus, usesSharedAgentsDirectory } from '../../features/agents/agent-deliver.js';
+import { AGENT_TARGETS, agentPathHint, deliveryActionPlan, deliveryRecord, deliveryStateLabel, deliverySummary, resolveDeliveryStatus, usesSharedAgentsDirectory } from '../../features/agents/agent-deliver.js';
 import { getBinding, listBindings } from '../../features/agents/agent-folders.js';
 import { canReadHandle, indexSkillDirectories, resolveSkillsDirectory, scanSkillPresence } from '../../features/agents/agent-fs.js';
 import { runDeliverAction } from '../../features/agents/delivery-service.js';
@@ -1716,7 +1716,7 @@ app.addEventListener('change', (event) => {
   }
   if (targetElement.closest('#editor-form')) void editor.persistDraft();
   if (targetElement.id === 'ai-enabled') {
-    void commit((db) => updateAiSettings(db, { enabled: targetElement.checked })).then(() => { if (targetElement.checked) return sendBackground({ type: 'schedule-ai' }); }).then(() => { render(); showToast(targetElement.checked ? '后台 AI 已开启' : '后台 AI 已关闭'); }).catch(() => showToast('更新后台 AI 设置失败。'));
+    void commit((db) => updateAiSettings(db, { enabled: targetElement.checked })).then(() => (targetElement.checked ? sendBackground({ type: 'schedule-ai' }) : undefined)).then(() => { render(); showToast(targetElement.checked ? '后台 AI 已开启' : '后台 AI 已关闭'); }).catch(() => showToast('更新后台 AI 设置失败。'));
   }
   if (targetElement.id === 'inplace-enabled' || targetElement.id === 'inplace-trigger') {
     const patch = targetElement.id === 'inplace-enabled' ? { enabled: targetElement.checked } : { triggerEnabled: targetElement.checked };

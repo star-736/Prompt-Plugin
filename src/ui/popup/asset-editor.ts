@@ -71,7 +71,7 @@ export function createAssetEditor({ getDatabase, commit, onChange, onExit, showC
 
   function persistEditorDraft() {
     const editor = session;
-    if (!editor || editor.saving || editor.closing) return;
+    if (!editor || editor.saving || editor.closing) return null;
     const values = editorValues();
     editor.values = values;
     editor.pendingDraft = values;
