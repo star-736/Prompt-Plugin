@@ -1096,7 +1096,7 @@ async function performExport() {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `futurecontext-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  anchor.download = `cue-backup-${new Date().toISOString().slice(0, 10)}.json`;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
   showToast('备份已导出，请妥善保存。');

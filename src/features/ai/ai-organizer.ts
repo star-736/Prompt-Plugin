@@ -29,7 +29,7 @@ export function providerOrigin(provider: Pick<Provider, 'baseUrl'>) { return new
 export function buildAssetOrganizationPrompt(asset: Asset, categories: Category[]) {
   const allowed = categories.map((category) => category.name);
   return [
-    '你是 FutureContext 的本地资料库整理助手。只返回一个 JSON 对象，不要 Markdown。',
+    '你是 Cue 的本地资料库整理助手。只返回一个 JSON 对象，不要 Markdown。',
     '任务：为可复用的通用 Prompt 生成一个简短中文标题（仅当 needsTitle 为 true），并仅从 allowedCategories 中选一个最合适的已有分类；不合适就返回 null。',
     '不得编造用户内容，不得创建分类。',
     `输入：${JSON.stringify({ assetType: asset.type, content: asset.content, needsTitle: asset.type === 'generic' && !asset.title, allowedCategories: allowed })}`,
@@ -39,7 +39,7 @@ export function buildAssetOrganizationPrompt(asset: Asset, categories: Category[
 
 export function buildGroupingPrompt(scope: string, assets: Asset[]) {
   return [
-    '你是 FutureContext 的分类助手。只返回一个 JSON 对象，不要 Markdown。',
+    '你是 Cue 的分类助手。只返回一个 JSON 对象，不要 Markdown。',
     `将以下未分类 ${scope === 'generic' ? '通用 Prompt' : 'Skill'} 分成少量、明确、可复用的中文分类。每个 assetId 必须至多出现一次。`,
     '输出格式：{"groups":[{"name":"分类名","assetIds":["id"]}]}。不要附带解释。',
     JSON.stringify(assets.map((asset) => ({ id: asset.id, title: asset.title, content: asset.content.slice(0, 4000) })))
@@ -48,7 +48,7 @@ export function buildGroupingPrompt(scope: string, assets: Asset[]) {
 
 export function buildStructurePrompt(scope: string, categories: Category[], assets: Asset[]) {
   return [
-    '你是 FutureContext 的分类结构顾问。只返回 JSON，不要 Markdown。',
+    '你是 Cue 的分类结构顾问。只返回 JSON，不要 Markdown。',
     `评估下列 ${scope} 分类是否值得合并、重命名或拆分。不要直接执行。若无明确收益，返回 {"proposal":null}。`,
     '输出格式：{"proposal":{"summary":"一句话建议","groups":[{"from":["旧分类"],"to":"新分类"}]}} 或 {"proposal":null}',
     JSON.stringify({ categories: categories.map((category) => ({ name: category.name, assetIds: assets.filter((asset) => asset.categoryId === category.id).map((asset) => asset.id) })) })

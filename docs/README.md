@@ -6,7 +6,7 @@
 
 | 想做什么 | 阅读位置 |
 | --- | --- |
-| 配置 GitHub、AI、网页取用或 Agent 目录 | [配置与使用指南](./CONFIGURATION.md) |
+| 配置跨设备同步、GitHub、AI、网页取用、占位符或 Agent 目录 | [配置与使用指南](./CONFIGURATION.md) |
 | 理解普通库、私密库、投递等词的含义 | [项目术语](./CONTEXT.md) |
 | 了解内容如何保存、发送与保护 | [隐私政策](./PRIVACY_POLICY.md) |
 

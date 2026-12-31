@@ -405,7 +405,7 @@ async function performSync({ storage = chrome.storage.local, session = defaultSe
         } else {
           const verified = await request('');
           if (verified.private !== true || verified.owner?.type !== 'User') throw new Error('仓库已不是个人私有仓库，已停止上传。');
-          if (needsUpload) await request(`/contents/${SYNC_PATH}`, { method: 'PUT', body: JSON.stringify({ message: 'Sync FutureContext normal library', content: encode(payload), ...(sha ? { sha } : {}) }), headers: { 'Content-Type': 'application/json' } });
+          if (needsUpload) await request(`/contents/${SYNC_PATH}`, { method: 'PUT', body: JSON.stringify({ message: 'Sync Cue library', content: encode(payload), ...(sha ? { sha } : {}) }), headers: { 'Content-Type': 'application/json' } });
         }
         }, { locks });
       } catch (error) { if ([409, 422].includes(error.status) && attempt < 2) continue; throw error; }

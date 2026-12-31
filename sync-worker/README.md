@@ -1,6 +1,6 @@
 # Cue 自建同步服务（Cloudflare Worker + KV）
 
-可选的个人跨设备普通库同步后端，免代理、低延迟，内置 ETag 乐观锁、上一版本快照（`library:prev`）与 30 天按日快照（`library:daily:YYYY-MM-DD`）。
+可选的个人跨设备同步后端（默认同步普通库，兼容可选的私密库端到端加密密文存储），免代理、低延迟，内置 ETag 乐观锁、上一版本快照（`library:prev`）与 30 天按日快照（`library:daily:YYYY-MM-DD`）。
 
 完整同步格式与合并规则见 [跨设备同步技术规格](../docs/specs/SPEC_GITHUB_SYNC.md)。
 
@@ -27,11 +27,11 @@
 
 ## 在 Cue 中连接
 
-打开 Cue「设置 → 同步设置」：
+打开 Cue「设置 → 资料库云同步」：
 
-- **仓库 / 服务地址**：填写部署后的 Worker URL（例如 `https://cue-sync.<你的子域>.workers.dev`）
-- **同步 Token**：粘贴你设置的 `SYNC_SECRET`
-- 勾选「启用同步」与「自动同步」→ 点击「保存设置」并授予该域名访问权限即可。
+- **同步地址或私有仓库**：填写部署后的 Worker URL（例如 `https://cue-sync.<你的子域>.workers.dev`）
+- **同步口令 / Token**：粘贴你设置的 `SYNC_SECRET`
+- 勾选「启用同步」与「自动同步」（如需同步私密 AIGC 可额外勾选「加密同步私密库」）→ 点击「保存设置」并授予该域名访问权限即可。
 
 ## 接口一览
 

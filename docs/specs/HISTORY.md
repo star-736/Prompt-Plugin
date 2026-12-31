@@ -36,7 +36,7 @@
 
 - 新标签页工作区、Skill Markdown 阅读与可折叠文件树，扩展了原先“全程弹窗”的限制。
 - Agent 目录绑定、明确投递与撤回，以及对外来同名 Skill 的识别；这些功能不是 GitHub 收集的自动副作用。
-- 可选个人私有 GitHub 普通库同步，扩展了早期“无云同步”的限制；私密库和凭据仍不参与。见[同步规格](./SPEC_GITHUB_SYNC.md)与 [ADR 0012](../adr/0012-private-github-library-sync.md)。
+- 可选跨设备同步（自建 Cloudflare Worker + KV 或个人私有 GitHub 仓库），扩展了早期“无云同步”的限制；默认同步普通库，并支持可选的私密库端到端加密（E2EE）同步，凭据与草稿仍不参与。见[同步规格](./SPEC_GITHUB_SYNC.md)与 [ADR 0012](../adr/0012-private-github-library-sync.md)。
 - 跨上下文资料库写锁、草稿保存协调、旧 AI 响应保护与无引用 Skill 包恢复，完善日常可靠性。原因见[设计决策导航](../README.md)。
 
 ## 阅读历史时的常见差异

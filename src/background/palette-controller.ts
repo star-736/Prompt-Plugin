@@ -105,7 +105,7 @@ export async function openPaletteInActiveTab() {
       }
     }
     const hint = origin
-      ? '当前网站还没启用就地取用，请在弹窗里点启用'
+      ? '当前网站还没启用就地取用，请点击扩展图标打开 Cue 并启用'
       : '当前页面无法使用就地取用。请打开一个已启用的 AI 网站后再按快捷键。';
     await flashBadge('!', `${hint}（${error.message || '没有页面代码在听'}）`);
     try { await chrome.action.openPopup(); } catch { /* 个别环境不支持程序打开弹窗。 */ }
